@@ -10,6 +10,9 @@ func nativeInspectionSmoke() throws {
     #expect(project.sections.contains { $0.title == "Project processes" })
     #expect(project.sections.contains { $0.title == "Git state" })
     print("Project Resource Map: \(project.sections.count) sections, \(project.warnings.count) notices")
+    let startup = StartupInspectorCollector.collect(InspectionRequest())
+    #expect(startup.sections.contains { $0.title == "Scope and interpretation" })
+    print("Startup Inspector: \(startup.summary), \(startup.warnings.count) notices")
 
     let signing = SigningDoctorCollector.collect(InspectionRequest(path: root.appendingPathComponent("MacToolboxBar.app").path))
     #expect(signing.sections.contains { $0.title == "Actual signature" })

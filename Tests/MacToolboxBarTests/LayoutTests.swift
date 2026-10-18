@@ -3,6 +3,24 @@ import SwiftUI
 import Testing
 @testable import MacToolboxBar
 
+// Rendering every tool is opt-in because it instantiates AppKit controls and
+// native scroll views. It never starts modules, runs probes or invokes actions.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["MACTOOLBOX_LAYOUT_SMOKE"] == "1"))
+@MainActor func allToolViewsHaveFiniteLayoutsAtNarrowAndWideWidths() throws {
+    let modules = Modules.all()
+    for width: CGFloat in [336, 468, 800] {
+        for module in modules {
+            let host = NSHostingView(rootView: module.view.frame(width: width, alignment: .topLeading).fixedSize(horizontal: false, vertical: true))
+            host.setFrameSize(NSSize(width: width, height: 800))
+            host.layoutSubtreeIfNeeded()
+            let size = host.fittingSize
+            #expect(size.height.isFinite && size.height > 0, "Invalid layout for \(module.id)")
+            #expect(abs(size.width - width) < 1, "Unexpected width for \(module.id)")
+        }
+    }
+    print("Rendered \(modules.count) tool views at three widths without starting modules.")
+}
+
 @Test @MainActor func narrowWindowsKeepToolsFullWidth() {
     let modules: [any Module] = [KeepAwakeModule(), MenuBarClockModule(), UnitConverterModule()]
     let rows = ModuleCardLayout.rows(modules, availableWidth: 492)
