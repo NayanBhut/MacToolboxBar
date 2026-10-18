@@ -2,13 +2,13 @@ import AppKit
 import Foundation
 import SwiftUI
 
-struct InspectionSection: Identifiable, Sendable {
+struct InspectionSection: Identifiable, Sendable, Codable {
     let title: String
     let text: String
     var expanded = false
     var id: String { title }
 }
-struct InspectionReport: Sendable {
+struct InspectionReport: Sendable, Codable {
     var summary: String
     var sections: [InspectionSection] = []
     var warnings: [String] = []
@@ -26,7 +26,7 @@ struct InspectionReport: Sendable {
         return result
     }
 }
-struct InspectionRequest: Sendable {
+struct InspectionRequest: Sendable, Codable, Equatable {
     var path = ""
     var option = ""
     var action = "inspect"
@@ -46,13 +46,20 @@ class InspectionModule: Module, ObservableObject {
     let allowsFiles: Bool
     var showsInactiveToggle = false
     var actions: [(id: String, title: String)] = [("inspect", "Inspect")]
-    @Published var inputPath = ""
-    @Published var option = ""
+    @Published var inputPath = "" { didSet { UserDefaults.standard.set(inputPath, forKey: id + ".inspection.path") } }
+    @Published var option = "" { didSet { UserDefaults.standard.set(option, forKey: id + ".inspection.option") } }
     @Published var includeInactive = false
     @Published var report: InspectionReport?
     @Published var running = false
     @Published var sampledAt: Date?
     @Published var status = "No inspection yet."
+    @Published var history: [InspectionHistoryEntry] = []
+    @Published var rememberReports = false {
+        didSet {
+            UserDefaults.standard.set(rememberReports, forKey: id + ".inspection.remember")
+            persistHistory()
+        }
+    }
     private let collect: @Sendable (InspectionRequest) -> InspectionReport
     private var task: Task<Void, Never>?
     private var worker: Task<InspectionReport, Never>?
@@ -63,6 +70,10 @@ class InspectionModule: Module, ObservableObject {
          collect: @escaping @Sendable (InspectionRequest) -> InspectionReport) {
         self.id = id; self.title = title; self.symbol = symbol; self.info = info
         self.pathPrompt = pathPrompt; self.allowsFiles = allowsFiles; self.optionPrompt = optionPrompt; self.collect = collect
+        inputPath = UserDefaults.standard.string(forKey: id + ".inspection.path") ?? ""
+        option = UserDefaults.standard.string(forKey: id + ".inspection.option") ?? ""
+        rememberReports = UserDefaults.standard.bool(forKey: id + ".inspection.remember")
+        if rememberReports { history = InspectionArchive.load(id: id) }
     }
     var view: AnyView { AnyView(InspectionToolView(module: self)) }
     func start() {}
@@ -87,6 +98,10 @@ class InspectionModule: Module, ObservableObject {
             self.sampledAt = Date()
             self.status = result.warnings.isEmpty ? "Inspection complete." : "Inspection complete with \(result.warnings.count) notice(s)."
             self.running = false
+            let entry = InspectionHistoryEntry(id: UUID(), date: self.sampledAt!, request: request, report: result)
+            self.history.insert(entry, at: 0)
+            self.history = InspectionArchive.bounded(self.history)
+            self.persistHistory()
         }
     }
     func choosePath() {
@@ -101,6 +116,24 @@ class InspectionModule: Module, ObservableObject {
         guard let report else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString("\(title)\nSampled: \(sampledAt?.formatted() ?? "Unknown")\n\n\(report.text)", forType: .string)
+    }
+    private func persistHistory() {
+        InspectionArchive.enqueue(id: id, entries: rememberReports ? history : nil)
+    }
+    func clearHistory() { history = []; persistHistory() }
+    func saveReport() {
+        guard let report else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = id + "-report.txt"
+        if panel.runModal() == .OK, let url = panel.url {
+            do { try "\(title)\nSampled: \(sampledAt?.formatted() ?? "Unknown")\n\n\(report.text)".write(to: url, atomically: true, encoding: .utf8) }
+            catch { status = "Could not save report: \(error.localizedDescription)" }
+        }
+    }
+    var latestComparison: String? {
+        guard let latest = history.first,
+              let previous = history.dropFirst().first(where: { $0.request.path == latest.request.path && $0.request.option == latest.request.option && $0.request.includeInactive == latest.request.includeInactive && $0.request.action == latest.request.action }) else { return nil }
+        return "Compared with \(previous.date.formatted())\n\n" + InspectionArchive.comparison(previous.report, latest.report)
     }
 }
 
@@ -127,6 +160,7 @@ struct InspectionToolView: View {
                 }
                 if module.running { Button("Cancel") { module.cancelInspection(); module.status = "Cancelled." } }
                 Button("Copy report") { module.copyReport() }.disabled(module.report == nil || module.running)
+                Button("Save report…") { module.saveReport() }.disabled(module.report == nil || module.running)
             }.buttonStyle(.bordered).controlSize(.small)
             HStack {
                 if module.running { ProgressView().controlSize(.small) }
@@ -140,6 +174,24 @@ struct InspectionToolView: View {
                 }
                 ForEach(report.sections) { section in InspectionSectionView(section: section) }
             }
+            DisclosureGroup("Report history (\(module.history.count))") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle("Remember reports on this Mac", isOn: $module.rememberReports)
+                    Text("Keeps up to 10 reports, limited to 2 MB per tool. Reports can contain local paths and system details. Saved paths and options are remembered separately.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if let comparison = module.latestComparison {
+                        DisclosureGroup("Changes since previous matching inspection") {
+                            Text(comparison).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    ForEach(module.history) { entry in
+                        DisclosureGroup(entry.date.formatted() + " · " + entry.report.summary) {
+                            Text(entry.report.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Button("Clear report history") { module.clearHistory() }.disabled(module.history.isEmpty)
+                }.font(.caption).padding(.top, 5)
+            }.font(.caption)
         }
     }
 }

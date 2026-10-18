@@ -13,7 +13,7 @@ final class EnvironmentInspectorModule: InspectionModule {
         super.init(id: "dev.environment", title: "Environment Conflict Inspector", symbol: "arrow.triangle.branch",
                    info: "Compare this app's PATH with a login shell, find duplicate runtimes, and inspect executable versions and architectures.",
                    optionPrompt: "Login shell executable (absolute path)", collect: EnvironmentInspectorCollector.collect)
-        option = "/bin/zsh"
+        if option.isEmpty { option = "/bin/zsh" }
     }
 }
 enum EnvironmentInspectorCollector {

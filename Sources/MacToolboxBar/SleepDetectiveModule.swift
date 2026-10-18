@@ -37,7 +37,7 @@ final class SleepDetectiveModule: InspectionModule {
         super.init(id: "system.sleepdetective", title: "Sleep & Battery Detective", symbol: "moon.zzz.fill",
                    info: "Explain current sleep blockers and recent wake activity. Records sleep / wake battery samples locally while this tool is enabled.",
                    optionPrompt: "Power-log history in hours (1–72)", collect: SleepDetectiveCollector.collect)
-        option = "24"
+        if option.isEmpty { option = "24" }
     }
     override func start() {
         guard observers.isEmpty else { return }
