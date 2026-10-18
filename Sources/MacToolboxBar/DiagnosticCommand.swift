@@ -26,9 +26,9 @@ enum DiagnosticCommand {
             return DiagnosticResult(output: error.localizedDescription, exitCode: -1, timedOut: false)
         }
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
-        while process.isRunning && ProcessInfo.processInfo.systemUptime < deadline { usleep(20_000) }
-        let timedOut = process.isRunning
-        if timedOut {
+        while process.isRunning && !Task.isCancelled && ProcessInfo.processInfo.systemUptime < deadline { usleep(20_000) }
+        let timedOut = process.isRunning && !Task.isCancelled
+        if process.isRunning {
             process.terminate()
             usleep(100_000)
             if process.isRunning { kill(process.processIdentifier, SIGKILL) }

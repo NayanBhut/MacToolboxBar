@@ -332,6 +332,7 @@ enum Modules {
     @MainActor static func all() -> [any Module] {
         [
             SystemStatsModule(),
+            ProjectResourceModule(),
             BrowserTabsModule(),
             MoleCleanerModule(),
             QuickTogglesModule(),

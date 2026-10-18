@@ -60,6 +60,8 @@ final class ToolDetailsModel: ObservableObject {
         func add(_ title: String, _ text: String) { sections.append(DetailSection(title: title, text: text)) }
         add("About these readings", "\(moduleInfo[module.id] ?? module.info)\n\nCard values reflect the tool's current stored readings. Refresh the original tool to update those readings. System probes are collected when this panel opens or refreshes; their sources and failures are shown alongside the data.")
         switch module {
+        case let m as InspectionModule:
+            add("Latest inspection", m.report?.text ?? "No inspection yet. Choose any required input, then use Inspect in this tool.")
         case let m as SystemStatsModule:
             add("Current system sample", "CPU: \(String(format: "%.1f%%", m.cpuUsage))\nRAM used (active + wired + compressor): \(bytes(m.memoryUsed)) / \(bytes(m.memoryTotal))\nDownload: \(bytes(UInt64(max(0, m.netDownRate))))/s\nUpload: \(bytes(UInt64(max(0, m.netUpRate))))/s\n\nRAM here is a VM-page estimate; consult pressure and swap below. Interface totals can include VPN / virtual traffic.")
             add("Top resident memory processes", listed(m.processes.map { "PID \($0.pid) · \($0.name) · \(bytes($0.residentBytes)) RSS" }))
