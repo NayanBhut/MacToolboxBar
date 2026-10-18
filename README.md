@@ -28,6 +28,7 @@ Before re-signing a development bundle, use **Restore Original Icon** in Setting
 
 ## Current improvements
 
+- Category segments filter tools into Overview, System, Network, Cleanup, Tools and Dev. Selecting a different category clears global search. Favorites pin to Overview and remain visible in their home category.
 - The menu bar clock schedules against whole system seconds, uses the current wall-clock time, continues in common run-loop modes, and resynchronizes after wake, clock, time-zone and locale changes.
 - System Stats uses native process counters for interval CPU, a bounded 15-minute in-memory chart, configurable polling and the toolbox's own footprint, RSS and interrupt-wakeup readings.
 - Clipboard history remains in memory. Confidential and temporary copy markers are excluded; capture can be paused, the next change skipped and frontmost apps excluded by bundle ID. Generated passwords carry a confidential pasteboard marker. App-source exclusions are best effort for background copies.

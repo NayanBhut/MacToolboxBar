@@ -380,6 +380,7 @@ struct PanelView: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .onChange(of: selectedCategory) { newValue in
+            state.commandQuery = ""
             UserDefaults.standard.set(newValue.rawValue, forKey: "panelCategory")
         }
     }
@@ -442,10 +443,12 @@ struct PanelView: View {
                     || (moduleInfo[$0.id] ?? $0.info).localizedCaseInsensitiveContains(queryTrimmed)
             }
         }
-        // Favorites pin to the top of Overview; other sections show the rest.
+        // Favorites also stay in their home category so starring never hides a tool.
         let favorites = mods.filter { state.favorites.contains($0.id) }
-        let rest = mods.filter { !state.favorites.contains($0.id) && category(for: $0.id) == selectedCategory }
-        return selectedCategory == .overview ? favorites + rest : rest
+        let categoryModules = mods.filter { category(for: $0.id) == selectedCategory }
+        return selectedCategory == .overview
+            ? favorites + categoryModules.filter { !state.favorites.contains($0.id) }
+            : categoryModules
     }
 
     private var moduleList: some View {
