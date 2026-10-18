@@ -337,6 +337,7 @@ enum Modules {
             ChangeInspectorModule(),
             EnvironmentInspectorModule(),
             SleepDetectiveModule(),
+            DiskExplainerModule(),
             BrowserTabsModule(),
             MoleCleanerModule(),
             QuickTogglesModule(),

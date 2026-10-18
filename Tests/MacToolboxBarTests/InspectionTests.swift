@@ -74,3 +74,16 @@ import Testing
     let paired = [RecordedPowerEvent(date: Date(timeIntervalSince1970: 1), kind: "Sleep", battery: reading)] + events
     #expect(SleepDetectiveCollector.sleepIntervals(paired).count == 1)
 }
+
+@Test func storageEstimatesNeverProduceNegativeReclaimableSpace() {
+    let capacity = StorageCapacityExplanation(total: 1000, ordinaryFree: 500, importantFree: 300)
+    #expect(capacity.potentiallyReclaimable == 0)
+    #expect(StorageCapacityExplanation(total: 1000, ordinaryFree: 500, importantFree: nil).potentiallyReclaimable == nil)
+}
+
+@Test func snapshotsDoNotInventMissingSizesOrPurgeability() {
+    let text = DiskExplainerCollector.snapshotDescriptions(["Snapshots": [["SnapshotName": "test", "SnapshotUUID": "123"]]])
+    #expect(text.count == 1)
+    #expect(text[0].contains("Private size: Not reported"))
+    #expect(text[0].contains("Purgeable: Not reported"))
+}
