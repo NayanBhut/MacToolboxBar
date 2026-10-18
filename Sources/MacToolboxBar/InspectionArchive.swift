@@ -25,14 +25,17 @@ enum InspectionArchive {
               let data = try? Data(contentsOf: url), let entries = try? JSONDecoder().decode([InspectionHistoryEntry].self, from: data) else { return [] }
         return bounded(entries)
     }
-    static func enqueue(id: String, entries: [InspectionHistoryEntry]?) {
+    static func enqueue(id: String, entries: [InspectionHistoryEntry]?, completion: (@Sendable (String?) -> Void)? = nil) {
         queue.async {
-            guard let url = try? file(id: id) else { return }
-            if let entries {
-                guard let data = try? JSONEncoder().encode(bounded(entries)) else { return }
-                try? data.write(to: url, options: .atomic)
-                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-            } else { try? FileManager.default.removeItem(at: url) }
+            do {
+                let url = try file(id: id)
+                if let entries {
+                    let data = try JSONEncoder().encode(bounded(entries))
+                    try data.write(to: url, options: .atomic)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+                } else if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+                completion?(nil)
+            } catch { completion?(error.localizedDescription) }
         }
     }
     static func comparison(_ old: InspectionReport, _ new: InspectionReport) -> String {

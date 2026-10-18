@@ -125,12 +125,12 @@ final class PasswordGeneratorModule: Module, ObservableObject {
         status = ""
     }
 
-    func copy() {
+    func copy(to pb: NSPasteboard = .general) {
         guard !password.isEmpty else { return }
-        let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(password, forType: .string)
-        status = "Copied — it is not stored anywhere."
+        pb.setString("", forType: .init("org.nspasteboard.ConcealedType"))
+        status = "Copied with a confidential marker for clipboard managers."
     }
 }
 

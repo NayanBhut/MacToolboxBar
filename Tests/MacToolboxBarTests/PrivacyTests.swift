@@ -30,4 +30,10 @@ import Testing
     #expect(!module.skipNext)
     module.togglePin("pin only"); module.query = "pin"
     #expect(module.searchResults == ["pin only"])
+    let generator = PasswordGeneratorModule()
+    generator.password = "generated test value"
+    generator.copy(to: board)
+    module.query = ""
+    module.poll(sourceApp: "test.writer")
+    #expect(module.items == ["allowed"])
 }

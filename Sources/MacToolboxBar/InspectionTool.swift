@@ -54,6 +54,8 @@ class InspectionModule: Module, ObservableObject {
     @Published var sampledAt: Date?
     @Published var status = "No inspection yet."
     @Published var history: [InspectionHistoryEntry] = []
+    @Published var archiveNotice = ""
+    private var archiveGeneration = 0
     @Published var rememberReports = false {
         didSet {
             UserDefaults.standard.set(rememberReports, forKey: id + ".inspection.remember")
@@ -118,7 +120,14 @@ class InspectionModule: Module, ObservableObject {
         NSPasteboard.general.setString("\(title)\nSampled: \(sampledAt?.formatted() ?? "Unknown")\n\n\(report.text)", forType: .string)
     }
     private func persistHistory() {
-        InspectionArchive.enqueue(id: id, entries: rememberReports ? history : nil)
+        archiveGeneration += 1
+        let generation = archiveGeneration
+        InspectionArchive.enqueue(id: id, entries: rememberReports ? history : nil) { [weak self] error in
+            Task { @MainActor in
+                guard let self, generation == self.archiveGeneration else { return }
+                self.archiveNotice = error.map { "Report history could not be saved / cleared: " + $0 } ?? ""
+            }
+        }
     }
     func clearHistory() { history = []; persistHistory() }
     func saveReport() {
@@ -177,6 +186,7 @@ struct InspectionToolView: View {
             DisclosureGroup("Report history (\(module.history.count))") {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle("Remember reports on this Mac", isOn: $module.rememberReports)
+                    if !module.archiveNotice.isEmpty { Text(module.archiveNotice).foregroundStyle(.orange) }
                     Text("Keeps up to 10 reports, limited to 2 MB per tool. Reports can contain local paths and system details. Saved paths and options are remembered separately.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let comparison = module.latestComparison {
