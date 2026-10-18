@@ -63,7 +63,7 @@ struct WindowManagerView: View {
     @ObservedObject var module: WindowManagerModule
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            FlowLayout {
                 Button("Left Half") { module.arrangeLeft() }
                 Button("Right Half") { module.arrangeRight() }
                 Button("Full") { module.arrangeFull() }

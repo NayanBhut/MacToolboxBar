@@ -103,7 +103,7 @@ struct GitDashboardView: View {
                             HStack(spacing: 10) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
-                                        Text(repo.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                                        Text(repo.name).font(.system(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                                         Text(repo.branch)
                                             .font(.system(size: 9.5))
                                             .padding(.horizontal, 5)
@@ -122,7 +122,7 @@ struct GitDashboardView: View {
                                     Text(repo.lastCommit.isEmpty ? "no commits" : repo.lastCommit)
                                         .font(.system(size: 9.5))
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 8)
                                 Button("Reveal") { module.reveal(repo.path) }
@@ -148,7 +148,7 @@ struct GitDashboardView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                 if !module.status.isEmpty && !module.repos.isEmpty {
-                    Text(module.status).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(module.status).font(.system(size: 10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -220,7 +220,7 @@ struct JSONToolsView: View {
                 .padding(4)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .textBackgroundColor).opacity(0.75)))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.08)))
-            HStack(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 Button("Format") { module.format(minified: false) }
                 Button("Minify") { module.format(minified: true) }
                 Button("From Clipboard") { module.fromClipboard() }
@@ -337,8 +337,8 @@ struct DockerView: View {
                                     .fill(c.isRunning ? Color.green : Color.secondary.opacity(0.4))
                                     .frame(width: 7, height: 7)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                    Text(c.status).font(.system(size: 9.5)).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(c.name).font(.system(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                                    Text(c.status).font(.system(size: 9.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 8)
                                 if c.isRunning {
@@ -373,7 +373,7 @@ struct DockerView: View {
                     Text(module.output.trimmingCharacters(in: .whitespacesAndNewlines))
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

@@ -82,7 +82,7 @@ struct DeveloperToolsView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             }
-            HStack(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 Button("Docker PS") { module.run(command: "docker", args: ["ps"]) }
                     .help("docker ps — lists running containers")
                 Button("Git Status") { module.run(command: "git", args: ["status", "--short"]) }

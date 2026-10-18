@@ -41,7 +41,7 @@ struct PrivilegedOpsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("These may prompt for an administrator password.").font(.caption).foregroundStyle(.secondary)
-            HStack {
+            FlowLayout {
                 Button("Flush DNS") { module.runAdmin(shell: "dscacheutil -flushcache; killall -HUP mDNSResponder") }
                 Button("Purge Memory") { module.runAdmin(shell: "/usr/bin/purge") }
             }

@@ -150,7 +150,7 @@ struct CalendarView: View {
                             .frame(width: 5, height: 5)
                         Text(event)
                             .font(.system(size: 12))
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

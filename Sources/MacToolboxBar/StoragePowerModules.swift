@@ -154,7 +154,7 @@ struct DiskUsageView: View {
         HStack(spacing: 8) {
             Text(folder.name)
                 .font(.system(size: 11.5))
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Text(fmt(folder.bytes))
                 .font(.system(size: 10.5, design: .monospaced))
@@ -276,7 +276,7 @@ struct BatteryView: View {
                     Text(module.status)
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Button("Refresh") { module.refresh() }
@@ -314,7 +314,7 @@ struct BatteryView: View {
                 .foregroundStyle(.secondary)
             Text(value)
                 .font(.system(size: 12, weight: .medium, design: .rounded))
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 9)
@@ -479,7 +479,7 @@ struct SystemPowerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 Button("Lock Screen") { module.lockScreen() }
                 Button("Sleep Display") { module.sleepDisplay() }
                 Button("Restart…") { module.restart() }

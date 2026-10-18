@@ -95,7 +95,7 @@ struct QuickTogglesView: View {
     @ObservedObject var module: QuickTogglesModule
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            FlowLayout {
                 Button(module.darkMode ? "Dark Mode: On" : "Dark Mode: Off") { module.toggleDarkMode() }
                 Button(module.awakeActive ? "Keep Awake: On" : "Keep Awake: Off") { module.toggleKeepAwake() }
             }

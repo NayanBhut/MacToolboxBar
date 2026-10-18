@@ -161,7 +161,7 @@ struct LaunchAgentsView: View {
                                     .frame(width: 7, height: 7)
                                 Text(agent.name)
                                     .font(.system(size: 12))
-                                    .lineLimit(1)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 8)
                                 Button(agent.enabled ? "Disable" : "Enable") {
                                     module.setEnabled(agent, !agent.enabled)
@@ -340,7 +340,7 @@ struct DeepCleanView: View {
                     Text("Working…").font(.system(size: 10.5)).foregroundStyle(.secondary)
                 }
                 if !module.status.isEmpty {
-                    Text(module.status).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(module.status).font(.system(size: 10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

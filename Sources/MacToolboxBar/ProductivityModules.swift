@@ -78,7 +78,7 @@ struct FocusView: View {
                 .foregroundStyle(.secondary)
             Text(value)
                 .font(.system(size: 12, weight: .medium))
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -146,8 +146,8 @@ struct MenuBarClockView: View {
                     Text(item.label).tag(index)
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(maxWidth: .infinity, alignment: .leading)
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 HStack {
                     Text("Preview:").font(.system(size: 11)).foregroundStyle(.secondary)

@@ -236,7 +236,8 @@ struct ModuleCard<Content: View>: View {
                 ModuleBadge(symbol: symbol)
                 Text(title)
                     .font(.system(size: 12.5, weight: .semibold))
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
                 Spacer(minLength: 4)
                 if let onToggleFavorite {
                     Button(action: onToggleFavorite) {
@@ -248,29 +249,17 @@ struct ModuleCard<Content: View>: View {
                     .help(isFavorite ? "Remove from Overview favorites" : "Pin to Overview favorites")
                     .accessibilityLabel("\(isFavorite ? "Unfavorite" : "Favorite") \(title)")
                 }
-                Button { showDetails = true } label: {
-                    Image(systemName: "chart.bar.doc.horizontal")
-                        .font(.system(size: 12))
-                }
-                .buttonStyle(.plain)
-                .help("Detailed data for \(title)")
-                .accessibilityLabel("Detailed data for \(title)")
-                if !info.isEmpty {
-                    Button(action: { showDetails = true }) {
-                        Image(systemName: "info.circle")
-                            .font(.system(size: 12))
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .help(info)
-                    .accessibilityLabel("About \(title)")
-                }
+                Button("Details") { showDetails = true }
+                    .font(.system(size: 11))
+                    .buttonStyle(.borderless)
+                    .fixedSize()
+                    .help("Detailed data for \(title)")
+                    .accessibilityLabel("Detailed data for \(title)")
             }
             if !info.isEmpty {
                 Text(info)
                     .font(.system(size: 10.5))
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(2)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             content()
@@ -338,7 +327,7 @@ struct PanelView: View {
             Divider().opacity(0.6)
             footer
         }
-        .frame(minWidth: 520, maxWidth: .infinity)
+        .frame(minWidth: 520, maxWidth: .infinity, minHeight: 580, maxHeight: .infinity)
         .background(.ultraThinMaterial)
     }
 
@@ -421,35 +410,39 @@ struct PanelView: View {
 
     private var commandResults: some View {
         let matches = state.filteredCommands(state.commandQuery)
-        return VStack(alignment: .leading, spacing: 0) {
-            if matches.isEmpty {
-                Text("No matching commands")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .padding(8)
-            } else {
-                ForEach(matches) { cmd in
-                    Button {
-                        cmd.action()
-                        state.commandQuery = ""
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "bolt.fill")
-                                .font(.system(size: 10))
-                                .foregroundStyle(.secondary)
-                            Text(cmd.title)
-                                .font(.system(size: 12))
-                            Spacer()
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if matches.isEmpty {
+                    Text("No matching commands")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .padding(8)
+                } else {
+                    ForEach(matches) { cmd in
+                        Button {
+                            cmd.action()
+                            state.commandQuery = ""
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "bolt.fill")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(.secondary)
+                                Text(cmd.title)
+                                    .font(.system(size: 12))
+                                Spacer()
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
+            .padding(4)
         }
-        .padding(4)
+        .frame(height: min(180, CGFloat(matches.isEmpty ? 36 : matches.count * 34 + 8)))
+        .frame(maxWidth: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(Color(nsColor: .controlBackgroundColor).opacity(0.8))
@@ -480,71 +473,51 @@ struct PanelView: View {
     }
 
     private var moduleList: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 10) {
-                if visibleModules.isEmpty {
-                    VStack(spacing: 6) {
-                        Image(systemName: "square.dashed")
-                            .font(.system(size: 20))
-                            .foregroundStyle(.tertiary)
-                        Text(queryTrimmed.isEmpty
-                             ? "Nothing enabled in this section. Turn modules on from Settings."
-                             : "No module matches “\(queryTrimmed)”.")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
+        GeometryReader { geometry in
+            ScrollView(.vertical, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 10) {
+                    if visibleModules.isEmpty {
+                        VStack(spacing: 6) {
+                            Image(systemName: "square.dashed")
+                                .font(.system(size: 20))
+                                .foregroundStyle(.tertiary)
+                            Text(queryTrimmed.isEmpty
+                                 ? "Nothing enabled in this section. Turn modules on from Settings."
+                                 : "No module matches “\(queryTrimmed)”.")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 26)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 26)
-                }
-                ForEach(cardRows) { row in
-                    HStack(alignment: .top, spacing: 10) {
-                        ForEach(0..<row.modules.count, id: \.self) { index in
-                            ModuleCard(
-                                module: row.modules[index],
-                                title: row.modules[index].title,
-                                symbol: row.modules[index].symbol,
-                                info: moduleInfo[row.modules[index].id] ?? row.modules[index].info,
-                                isFavorite: state.favorites.contains(row.modules[index].id),
-                                onToggleFavorite: { state.toggleFavorite(row.modules[index].id) }
-                            ) {
-                                row.modules[index].view
+                    ForEach(ModuleCardLayout.rows(visibleModules, availableWidth: max(0, geometry.size.width - 28))) { row in
+                        HStack(alignment: .top, spacing: 10) {
+                            ForEach(0..<row.modules.count, id: \.self) { index in
+                                ModuleCard(
+                                    module: row.modules[index],
+                                    title: row.modules[index].title,
+                                    symbol: row.modules[index].symbol,
+                                    info: moduleInfo[row.modules[index].id] ?? row.modules[index].info,
+                                    isFavorite: state.favorites.contains(row.modules[index].id),
+                                    onToggleFavorite: { state.toggleFavorite(row.modules[index].id) }
+                                ) {
+                                    row.modules[index].view
+                                }
+                                .frame(maxWidth: .infinity)
                             }
-                            .frame(maxWidth: .infinity)
-                        }
-                        if !row.stretchesFull, row.modules.count == 1 {
-                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                            if !row.stretchesFull, row.modules.count == 1 {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                            }
                         }
                     }
                 }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        }
-        .frame(minHeight: 380, idealHeight: 520, maxHeight: .infinity)
-    }
-
-    private var cardRows: [CardRow] {
-        var rows: [CardRow] = []
-        let modules = visibleModules
-        var index = 0
-        while index < modules.count {
-            let module = modules[index]
-            if module.prefersHalfWidth,
-               index + 1 < modules.count,
-               modules[index + 1].prefersHalfWidth {
-                rows.append(CardRow(id: module.id, modules: [module, modules[index + 1]], stretchesFull: false))
-                index += 2
-            } else if module.prefersHalfWidth {
-                // A trailing compact module fills the whole row so the grid never looks half-empty.
-                rows.append(CardRow(id: module.id, modules: [module], stretchesFull: index + 1 >= modules.count))
-                index += 1
-            } else {
-                rows.append(CardRow(id: module.id, modules: [module], stretchesFull: true))
-                index += 1
+                .frame(width: max(0, geometry.size.width - 28), alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
             }
         }
-        return rows
+        .frame(minHeight: 0, idealHeight: 520, maxHeight: .infinity)
     }
 
     private var footer: some View {
@@ -689,17 +662,6 @@ struct SettingsView: View {
         query.isEmpty ? state.allModules : state.allModules.filter { $0.title.localizedCaseInsensitiveContains(query) }
     }
 
-    private var rowPairs: [[any Module]] {
-        var rows: [[any Module]] = []
-        let modules = shownModules
-        var index = 0
-        while index < modules.count {
-            rows.append(Array(modules[index..<min(index + 2, modules.count)]))
-            index += 2
-        }
-        return rows
-    }
-
     private func toggleChip(_ module: any Module) -> some View {
         HStack(spacing: 6) {
             Image(systemName: module.symbol)
@@ -708,7 +670,7 @@ struct SettingsView: View {
                 .foregroundStyle(.secondary)
             Text(module.title)
                 .font(.system(size: 11.5))
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Toggle("", isOn: Binding(
                 get: { state.enabled.contains(module.id) },
@@ -723,99 +685,90 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("General")
-                    .font(.system(size: 13, weight: .semibold))
-                Toggle("Launch at Login", isOn: Binding(
-                    get: { launchOn },
-                    set: { on in
-                        do {
-                            if on {
-                                try SMAppService.mainApp.register()
-                            } else {
-                                try SMAppService.mainApp.unregister()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("General")
+                        .font(.system(size: 13, weight: .semibold))
+                    Toggle("Launch at Login", isOn: Binding(
+                        get: { launchOn },
+                        set: { on in
+                            do {
+                                if on {
+                                    try SMAppService.mainApp.register()
+                                } else {
+                                    try SMAppService.mainApp.unregister()
+                                }
+                                launchError = ""
+                            } catch {
+                                launchError = "Could not update: \(error.localizedDescription)"
                             }
-                            launchError = ""
-                        } catch {
-                            launchError = "Could not update: \(error.localizedDescription)"
+                            launchStatus = SMAppService.mainApp.status
                         }
-                        launchStatus = SMAppService.mainApp.status
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .font(.system(size: 12))
+
+                    if launchStatus == .requiresApproval {
+                        HStack(spacing: 6) {
+                            Text("Approval pending — allow it in System Settings → Login Items.")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(.secondary)
+                            Button("Open") { SMAppService.openSystemSettingsLoginItems() }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                        }
                     }
-                ))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .font(.system(size: 12))
-
-                if launchStatus == .requiresApproval {
-                    HStack(spacing: 6) {
-                        Text("Approval pending — allow it in System Settings → Login Items.")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.secondary)
-                        Button("Open") { SMAppService.openSystemSettingsLoginItems() }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                    if !launchError.isEmpty {
+                        Text(launchError).font(.system(size: 10.5)).foregroundStyle(.red)
                     }
-                }
-                if !launchError.isEmpty {
-                    Text(launchError).font(.system(size: 10.5)).foregroundStyle(.red)
-                }
 
-                HStack(spacing: 8) {
-                    Text("Menu bar shows")
-                        .font(.system(size: 11.5))
-                    Picker("", selection: $menuBarMode) {
-                        Text("Stats + Clock").tag(MenuBarMode.both)
-                        Text("Stats").tag(MenuBarMode.stats)
-                        Text("Clock").tag(MenuBarMode.clock)
-                        Text("Icon").tag(MenuBarMode.iconOnly)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .onChange(of: menuBarMode) { newValue in
-                        UserDefaults.standard.set(newValue.rawValue, forKey: "menuBarMode")
-                    }
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Modules")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("Turn individual tools on or off. Changes apply immediately.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                TextField("Filter modules…", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 11))
-                Text("\(shownModules.count)/\(state.allModules.count)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-            }
-
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 4) {
-                    ForEach(0..<rowPairs.count, id: \.self) { rowIndex in
-                        HStack(spacing: 10) {
-                            toggleChip(rowPairs[rowIndex][0])
-                            if rowPairs[rowIndex].count > 1 {
-                                toggleChip(rowPairs[rowIndex][1])
-                            } else {
-                                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
-                            }
+                    HStack(spacing: 8) {
+                        Text("Menu bar shows")
+                            .font(.system(size: 11.5))
+                        Picker("", selection: $menuBarMode) {
+                            Text("Stats + Clock").tag(MenuBarMode.both)
+                            Text("Stats").tag(MenuBarMode.stats)
+                            Text("Clock").tag(MenuBarMode.clock)
+                            Text("Icon").tag(MenuBarMode.iconOnly)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .onChange(of: menuBarMode) { newValue in
+                            UserDefaults.standard.set(newValue.rawValue, forKey: "menuBarMode")
                         }
                     }
                 }
-                .padding(.trailing, 4)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Modules")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("Turn individual tools on or off. Changes apply immediately.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                    TextField("Filter modules…", text: $query)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11))
+                    Text("\(shownModules.count)/\(state.allModules.count)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                }
+
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12)], alignment: .leading, spacing: 8) {
+                    ForEach(shownModules, id: \.id) { module in
+                        toggleChip(module)
+                    }
+                }
             }
-            .frame(minHeight: 420, idealHeight: 500, maxHeight: .infinity)
+            .padding(14)
         }
-        .padding(14)
     }
 }

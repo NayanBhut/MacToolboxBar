@@ -145,7 +145,7 @@ struct PasswordGeneratorView: View {
                     .font(.system(size: 10.5, design: .monospaced))
                     .fixedSize()
             }
-            HStack(spacing: 12) {
+            FlowLayout(spacing: 12) {
                 Toggle("A-Z", isOn: $module.useUpper).font(.system(size: 10.5))
                 Toggle("a-z", isOn: $module.useLower).font(.system(size: 10.5))
                 Toggle("0-9", isOn: $module.useDigits).font(.system(size: 10.5))
@@ -166,7 +166,7 @@ struct PasswordGeneratorView: View {
             if !module.password.isEmpty {
                 Text(module.password)
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)

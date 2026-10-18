@@ -1,54 +1,70 @@
 import AppKit
 import SwiftUI
 
-/// AppKit-backed vertical scroll container.
-///
-/// SwiftUI's nested `ScrollView`s routinely swallow trackpad/wheel events when
-/// they live inside another scroll view (exactly the case on this panel), which
-/// made section lists unscrollable. `NSScrollView` handles scroll events
-/// natively and reliably, so sections that need their own scroll area use this.
-///
-/// Scroll indicators stay hidden by default; the wheel/trackpad still scrolls.
-struct NativeScroll<Content: View>: NSViewRepresentable {
+/// A bounded native scroll area. The document always matches the viewport width,
+/// and its height is measured again after the width or content changes.
+struct NativeScroll<Content: View>: View {
     var height: CGFloat = 120
-    var showsIndicators: Bool = false
+    var showsIndicators: Bool = true
     @ViewBuilder var content: () -> Content
 
-    final class Coordinator {
-        var host: NSHostingView<AnyView>?
+    var body: some View {
+        NativeScrollRepresentable(showsIndicators: showsIndicators, content: content)
+            .frame(height: height)
     }
+}
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+private struct NativeScrollRepresentable<Content: View>: NSViewRepresentable {
+    let showsIndicators: Bool
+    @ViewBuilder var content: () -> Content
 
-    func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
+    func makeNSView(context: Context) -> WidthFittingScrollView {
+        let scroll = WidthFittingScrollView()
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
-        scroll.hasVerticalScroller = showsIndicators
         scroll.hasHorizontalScroller = false
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
         scroll.verticalScrollElasticity = .automatic
         scroll.horizontalScrollElasticity = .none
         scroll.contentView.drawsBackground = false
-
-        let host = NSHostingView(rootView: AnyView(content()))
-        host.translatesAutoresizingMaskIntoConstraints = true
-        host.autoresizingMask = [.width]
-        scroll.documentView = host
-        context.coordinator.host = host
+        scroll.documentView = scroll.host
         return scroll
     }
 
-    func updateNSView(_ scroll: NSScrollView, context: Context) {
-        guard let host = context.coordinator.host else { return }
-        host.rootView = AnyView(content())
-
-        let clip = scroll.contentSize
-        let width = max(clip.width, 1)
-        let fitting = host.fittingSize
-        host.frame = NSRect(x: 0, y: 0, width: width, height: max(fitting.height, clip.height))
-
+    func updateNSView(_ scroll: WidthFittingScrollView, context: Context) {
         scroll.hasVerticalScroller = showsIndicators
+        scroll.renderContent = { width in
+            AnyView(content().frame(width: width, alignment: .topLeading).fixedSize(horizontal: false, vertical: true))
+        }
+        scroll.updateDocument()
+    }
+}
+
+final class WidthFittingScrollView: NSScrollView {
+    let host = NSHostingView(rootView: AnyView(EmptyView()))
+    var renderContent: ((CGFloat) -> AnyView)?
+    private var lastWidth: CGFloat = -1
+    private var measuring = false
+
+    override func layout() {
+        super.layout()
+        if abs(contentSize.width - lastWidth) > 0.5 { updateDocument() }
+    }
+
+    func updateDocument() {
+        guard !measuring, let renderContent, contentSize.width > 0 else { return }
+        measuring = true
+        defer { measuring = false }
+        let width = contentSize.width
+        lastWidth = width
+        host.rootView = renderContent(width)
+        host.frame.size.width = width
+        host.layoutSubtreeIfNeeded()
+        let documentHeight = max(host.fittingSize.height, contentSize.height)
+        host.setFrameSize(NSSize(width: width, height: documentHeight))
+        let origin = contentView.bounds.origin
+        contentView.scroll(to: NSPoint(x: 0, y: max(0, min(origin.y, documentHeight - contentSize.height))))
+        reflectScrolledClipView(contentView)
     }
 }

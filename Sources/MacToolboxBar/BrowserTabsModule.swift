@@ -258,11 +258,11 @@ struct BrowserTabsView: View {
             ForEach(filtered) { tab in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(tab.title.isEmpty ? "Untitled tab" : tab.title).font(.system(size: 12, weight: .medium)).lineLimit(2)
+                        Text(tab.title.isEmpty ? "Untitled tab" : tab.title).font(.system(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button("Close") { module.closeTab(tab) }.disabled(module.refreshing).controlSize(.small)
                     }
-                    Text(tab.url).font(.caption2).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled)
+                    Text(tab.url).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                     Text("\(BrowserTabsModule.browserName(tab.browser)) · Window \(windowNumber(tab)) · Tab \(tab.tabIndex) · \(tab.domain)").font(.caption2).foregroundStyle(.secondary)
                     if let heap = module.heaps[tab.id] {
                         Text("JS heap: \(bytes(UInt64(max(0, heap.used)))) used / \(bytes(UInt64(max(0, heap.allocated)))) allocated").font(.caption).foregroundStyle(.orange)
@@ -285,7 +285,7 @@ struct BrowserTabsView: View {
                 ForEach(module.processes) { p in
                     HStack(alignment: .top) {
                         VStack(alignment: .leading) {
-                            Text(p.name).lineLimit(2)
+                            Text(p.name).fixedSize(horizontal: false, vertical: true)
                             Text("PID \(p.id) · \(p.role) · \(p.browser.map(BrowserTabsModule.browserName) ?? "Unassigned WebKit")").foregroundStyle(.secondary)
                         }
                         Spacer()

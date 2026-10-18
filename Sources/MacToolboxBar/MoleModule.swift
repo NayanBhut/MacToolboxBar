@@ -53,7 +53,7 @@ struct MoleCleanerView: View {
     @ObservedObject var module: MoleCleanerModule
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            FlowLayout {
                 Button("Dry Run") { module.dryRun() }
                 Button("Clean in Terminal") { module.openCleanInTerminal() }
             }

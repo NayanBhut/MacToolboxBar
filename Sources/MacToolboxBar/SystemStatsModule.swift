@@ -260,7 +260,7 @@ struct SystemStatsView: View {
                         HStack(spacing: 10) {
                             Text(item.name)
                                 .font(.system(size: 12))
-                                .lineLimit(1)
+                                .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 8)
                             Text(module.sortMode == .memory
                                  ? formatBytes(item.residentBytes)

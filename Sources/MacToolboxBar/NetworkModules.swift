@@ -96,7 +96,7 @@ struct NetworkInfoView: View {
             Spacer()
             Text(value)
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
             Button {
                 module.copy(value)
             } label: {

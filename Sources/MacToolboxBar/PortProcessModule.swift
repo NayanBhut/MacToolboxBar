@@ -129,7 +129,7 @@ struct PortProcessView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(e.command) — port \(e.port)")
                                     .font(.system(size: 12))
-                                    .lineLimit(1)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 HStack(spacing: 6) {
                                     Text("PID \(e.pid) on \(e.address)")
                                         .font(.system(size: 10))

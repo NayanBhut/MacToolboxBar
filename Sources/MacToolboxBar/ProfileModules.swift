@@ -134,7 +134,7 @@ struct ContextProfilesView: View {
     @ObservedObject var module: ContextProfilesModule
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 Button("Coding Mode") { module.runProfile("Coding Mode") }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -142,7 +142,7 @@ struct ContextProfilesView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             }
-            HStack(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 Button("Focus Mode") { module.runProfile("Focus Mode") }
                     .buttonStyle(.bordered)
                     .controlSize(.small)

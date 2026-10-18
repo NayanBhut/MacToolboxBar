@@ -122,11 +122,11 @@ struct AppUninstallerView: View {
                                 .resizable()
                                 .frame(width: 24, height: 24)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(app.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                                Text(app.name).font(.system(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                                 Text(app.path)
                                     .font(.system(size: 9.5))
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 8)
                             Button("Uninstall") { module.uninstall(app) }
@@ -202,7 +202,7 @@ struct HomebrewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 Button("Check Outdated") { module.outdated() }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
