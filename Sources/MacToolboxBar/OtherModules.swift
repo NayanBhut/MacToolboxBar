@@ -336,6 +336,7 @@ enum Modules {
             SigningDoctorModule(),
             ChangeInspectorModule(),
             EnvironmentInspectorModule(),
+            SleepDetectiveModule(),
             BrowserTabsModule(),
             MoleCleanerModule(),
             QuickTogglesModule(),

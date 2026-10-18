@@ -58,3 +58,19 @@ import Testing
     #expect(value.path == "/one:/two")
     #expect(value.resolved == ["node": "/one/node"])
 }
+
+@Test func powerLogFilteringHonorsOffsetsAndTimeWindow() {
+    let lines = "2026-10-18 12:00:00 +0000 Sleep Entering Sleep\n2026-10-18 13:00:00 +0000 Wake Wake reason: RTC\n2026-10-18 14:00:00 +0000 Assertions irrelevant\nmalformed"
+    let cutoff = ISO8601DateFormatter().date(from: "2026-10-18T12:30:00Z")!
+    let result = SleepDetectiveCollector.logEvents(lines, since: cutoff)
+    #expect(result.count == 1)
+    #expect(result[0].1.contains("Wake reason"))
+}
+
+@Test func batteryIntervalsRequirePairedSleepAndWake() {
+    let reading = SleepBatteryReading(percent: 70, source: "Battery Power")
+    let events = [RecordedPowerEvent(date: Date(timeIntervalSince1970: 1), kind: "Inspection", battery: reading), RecordedPowerEvent(date: Date(timeIntervalSince1970: 2), kind: "Wake", battery: reading)]
+    #expect(SleepDetectiveCollector.sleepIntervals(events).isEmpty)
+    let paired = [RecordedPowerEvent(date: Date(timeIntervalSince1970: 1), kind: "Sleep", battery: reading)] + events
+    #expect(SleepDetectiveCollector.sleepIntervals(paired).count == 1)
+}

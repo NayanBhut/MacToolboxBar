@@ -10,7 +10,7 @@ struct DiagnosticResult: Sendable {
 
 /// Bounded, read-only probes. File-backed output avoids pipe deadlocks on large reports.
 enum DiagnosticCommand {
-    static func run(_ executable: String, _ arguments: [String] = [], timeout: TimeInterval = 8) -> DiagnosticResult {
+    static func run(_ executable: String, _ arguments: [String] = [], timeout: TimeInterval = 8, tailOutput: Bool = false) -> DiagnosticResult {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         guard FileManager.default.createFile(atPath: url.path, contents: nil),
               let handle = try? FileHandle(forWritingTo: url) else {
@@ -36,9 +36,11 @@ enum DiagnosticCommand {
         process.waitUntilExit()
         let reader = try? FileHandle(forReadingFrom: url)
         defer { try? reader?.close() }
+        let length = (try? reader?.seekToEnd()) ?? 0
+        try? reader?.seek(toOffset: tailOutput && length > 256 * 1024 ? length - 256 * 1024 : 0)
         let data = (try? reader?.read(upToCount: 256 * 1024)) ?? Data()
         var output = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        if data.count == 256 * 1024 { output += "\n[Output limited to 256 KiB]" }
+        if length > 256 * 1024 { output += tailOutput ? "\n[Most recent 256 KiB retained; older output omitted]" : "\n[Output limited to first 256 KiB]" }
         if timedOut { output += "\n[Probe timed out]" }
         return DiagnosticResult(output: output, exitCode: process.terminationStatus, timedOut: timedOut)
     }

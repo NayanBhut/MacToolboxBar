@@ -66,10 +66,11 @@ class InspectionModule: Module, ObservableObject {
     }
     var view: AnyView { AnyView(InspectionToolView(module: self)) }
     func start() {}
-    func stop() { generation += 1; task?.cancel(); worker?.cancel(); running = false }
+    func cancelInspection() { generation += 1; task?.cancel(); worker?.cancel(); running = false }
+    func stop() { cancelInspection() }
     func commands() -> [Command] { [] }
     func inspect(_ action: String = "inspect") {
-        stop()
+        cancelInspection()
         let token = generation
         let request = InspectionRequest(path: (inputPath as NSString).expandingTildeInPath, option: option, action: action, includeInactive: includeInactive)
         let collector = collect
@@ -124,7 +125,7 @@ struct InspectionToolView: View {
                 ForEach(module.actions, id: \.id) { action in
                     Button(action.title) { module.inspect(action.id) }.disabled(module.running)
                 }
-                if module.running { Button("Cancel") { module.stop(); module.status = "Cancelled." } }
+                if module.running { Button("Cancel") { module.cancelInspection(); module.status = "Cancelled." } }
                 Button("Copy report") { module.copyReport() }.disabled(module.report == nil || module.running)
             }.buttonStyle(.bordered).controlSize(.small)
             HStack {
