@@ -66,10 +66,14 @@ final class ToolDetailsModel: ObservableObject {
             add("Current system sample", "CPU: \(String(format: "%.1f%%", m.cpuUsage))\nRAM used (active + wired + compressor): \(bytes(m.memoryUsed)) / \(bytes(m.memoryTotal))\nDownload: \(bytes(UInt64(max(0, m.netDownRate))))/s\nUpload: \(bytes(UInt64(max(0, m.netUpRate))))/s\n\nRAM here is a VM-page estimate; consult pressure and swap below. Interface totals can include VPN / virtual traffic.")
             add("Top resident memory processes", listed(m.processes.map { "PID \($0.pid) · \($0.name) · \(bytes($0.residentBytes)) RSS" }))
             add("Top CPU processes", listed(m.topCPU.map { "PID \($0.pid) · \($0.name) · \(String(format: "%.1f%%", $0.cpuPercent)) CPU · \(bytes($0.residentBytes)) RSS" }))
-            add("How to read process usage", "RSS includes resident shared pages and differs from Activity Monitor's memory footprint. Summed RSS may count shared pages more than once. ps CPU is averaged over a process's lifetime; 100% represents one logical CPU and multithreaded processes can exceed it.")
+            add("How to read process usage", "RSS includes resident shared pages and differs from Activity Monitor's memory footprint. Summed RSS may count shared pages more than once. CPU is sampled from per-process counter changes; the first interval is not ranked. 100% represents one logical CPU and multithreaded processes can exceed it.")
+        case let m as DisplayModule:
+            add("Connected displays", listed(m.displays.map { "\($0.name)\n\($0.details)" }))
+            add("Display control scope", m.info + "\n" + m.status)
         case let m as BrowserTabsModule:
             add("Browser sample", "Last browser refresh: \(m.sampledAt?.formatted() ?? "Not sampled")\n\(m.tabs.count) tabs listed · \(m.processes.count) browser / WebKit processes\n\(m.heaps.count) connected page heaps\n\nRSS is measured per process. No average-per-tab RAM estimate is presented. JS heap is only part of memory and can be shared within an isolate.")
             let groups = Dictionary(grouping: m.tabs, by: \.domain)
+            add("Browser-displayed tab memory", m.memoryLabelStatus.isEmpty ? "Not read. Enable the Accessibility option and Refresh in Browser Tabs." : m.memoryLabelStatus)
             add("Domains by tab count", listed(groups.keys.sorted { groups[$0]!.count > groups[$1]!.count }.map { "\($0): \(groups[$0]!.count) tabs" }))
             let duplicates = Dictionary(grouping: m.tabs, by: \.url).filter { $0.value.count > 1 }.sorted { $0.value.count > $1.value.count }.map { "\($0.value.count) copies · \($0.key)" }
             add("Duplicate URLs", duplicates.isEmpty ? (m.sampledAt == nil ? "Refresh Browser Tabs to check duplicates." : "No duplicate URLs in the latest browser sample.") : duplicates.joined(separator: "\n"))

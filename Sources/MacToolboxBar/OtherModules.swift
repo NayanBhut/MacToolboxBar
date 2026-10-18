@@ -177,6 +177,7 @@ enum Modules {
             SleepDetectiveModule(),
             DiskExplainerModule(),
             AudioSourceModule(),
+            DisplayModule(),
             BrowserTabsModule(),
             MoleCleanerModule(),
             QuickTogglesModule(),
@@ -221,14 +222,14 @@ enum Modules {
             LaunchAgentsModule(),
             DeepCleanModule(),
             SettingsBackupModule(),
-            GenericModule(id: "launcher", title: "Launcher & File Shelf", symbol: "doc.text.magnifyingglass", presets: [.power, .developer], details: "Open any app, file or folder from one picker."),
-            GenericModule(id: "startup.largefiles", title: "Startup Items & Large Files", symbol: "internaldrive", presets: [.power], details: "Jump to Login Items to manage what starts with your Mac."),
-            GenericModule(id: "menu.hider", title: "Menu Bar Icon Hider", symbol: "eye.slash", presets: [.general, .power], details: "Open menu bar settings to tidy up icons."),
-            GenericModule(id: "automation", title: "Automation & Profiles", symbol: "gearshape.2", presets: [.power, .developer], details: "Open Automator to build or run automations."),
-            GenericModule(id: "ai.quickactions", title: "AI Quick Actions", symbol: "sparkles", presets: [.general, .power, .developer], details: "Check clipboard contents and hand them to your AI tool."),
-            GenericModule(id: "version.switcher", title: "Version Switcher", symbol: "arrow.triangle.swap", presets: [.developer], details: "Check which Node, Python and Java versions are active."),
+            GenericModule(id: "launcher", title: "Open App or File", symbol: "doc.text.magnifyingglass", presets: [.power, .developer], details: "Open any app, file or folder from one picker."),
+            StartupInspectorModule(),
+            GenericModule(id: "menu.hider", title: "Menu Bar Settings", symbol: "eye.slash", presets: [.general, .power], details: "Open menu bar settings to tidy up icons."),
+            GenericModule(id: "automation", title: "Automator Shortcut", symbol: "gearshape.2", presets: [.power, .developer], details: "Open Automator to build or run automations."),
+            GenericModule(id: "ai.quickactions", title: "Clipboard Handoff", symbol: "sparkles", presets: [.general, .power, .developer], details: "Check clipboard contents and hand them to your AI tool."),
+            GenericModule(id: "version.switcher", title: "Active Runtime Versions", symbol: "arrow.triangle.swap", presets: [.developer], details: "Check which Node, Python and Java versions are active."),
             GenericModule(id: "ssh.shortcuts", title: "SSH & Hosts Shortcuts", symbol: "terminal", presets: [.developer], details: "Open your ~/.ssh/config to manage host shortcuts."),
-            GenericModule(id: "plugins", title: "Plugins & Shortcuts", symbol: "puzzlepiece", presets: [.power, .developer], details: "Extension point for adding your own tools.")
+            GenericModule(id: "plugins", title: "App Folder", symbol: "puzzlepiece", presets: [.power, .developer], details: "Reveal the Mac Toolbox app folder in Finder.")
         ]
     }
 }

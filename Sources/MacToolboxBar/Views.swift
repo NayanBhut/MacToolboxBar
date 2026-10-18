@@ -15,9 +15,9 @@ struct MenuBarLabel: View {
 }
 
 let moduleInfo: [String: String] = [
-    "system.stats": "Live CPU, RAM and network. Switch the list between top Memory and top CPU processes — Kill stops one.",
+    "system.stats": "Live CPU, RAM and network, trends, sampling controls and the app’s own resource use. Process CPU uses interval samples. Quit requests a graceful exit.",
     "quick.toggles": "One tap flips Dark Mode. Keep Awake here shares the same caffeinate session as the Keep Awake module.",
-    "clipboard": "Captures text as you copy it (last 20). Search it, pin favorites, or copy one back.",
+    "clipboard": "In-memory text history with confidential-copy filtering, app exclusions, pause, skip-next-copy and full previews.",
     "cleaner": "Purge Memory reclaims inactive RAM. It asks for your admin password first.",
     "cleaner.mole": "Dry Run previews what Mole would delete. Clean in Terminal opens Terminal for the real cleanup.",
     "dev.ports": "Processes listening on TCP ports. Hit Kill to stop one, Refresh to re-scan.",
@@ -29,7 +29,7 @@ let moduleInfo: [String: String] = [
     "context.profiles": "Pick a mode to apply its quick set of actions.",
     "privacy.monitor": "Live list of open network connections. Hit Refresh to re-scan.",
     "calendar.next": "Your meetings for the next 24 hours. Refresh if stale — permission lives in System Settings → Privacy → Calendars.",
-    "browser.tabs": "Browser RAM and CPU, process breakdown, searchable tabs and optional per-page JS heap. Details shows domains and duplicates.",
+    "browser.tabs": "Browser process RAM and CPU, searchable tabs, optional browser-displayed tab memory through Accessibility, and connected JS heap.",
     "window.manager": "Needs Accessibility permission. Pick Left, Right or Full to tile the front window.",
     "system.privileged": "Flush DNS clears the Mac's domain-name cache — use it when a site changed address or won't resolve. Purge Memory frees inactive RAM. Both ask for your admin password (macOS dialog).",
     "disk.usage": "Free space per volume plus your biggest home folders — Reveal opens them in Finder.",
@@ -39,7 +39,7 @@ let moduleInfo: [String: String] = [
     "network.info": "Wi-Fi network, local and public IP — each row has a copy button.",
     "network.speed": "Runs macOS's networkQuality test and shows the result below.",
     "network.ping": "Type a hostname and hit Ping to check reachability (3 packets).",
-    "apps.uninstall": "Search installed apps; Uninstall moves the app plus its caches to the Trash.",
+    "apps.uninstall": "Review app and exact bundle-ID data paths, select what to move to Trash and restore the last operation.",
     "dev.brew": "Check outdated packages, list services, or run the upgrade in Terminal.",
     "system.awake": "Stops your Mac from sleeping — 15 minutes, 1 hour, or until you stop it.",
     "utils.screenshot": "Capture a region, window or full screen straight to the clipboard.",
@@ -61,13 +61,13 @@ let moduleInfo: [String: String] = [
     "system.deepclean": "Sizes and clears DerivedData, device support, iPhone backups, mail downloads, dead simulators.",
     "dev.settingsio": "Export your toolbox setup to JSON, or import the file here — applies and restarts.",
     "launcher": "Click the button, then pick any app, file or folder to open it.",
-    "startup.largefiles": "Opens Login Items so you can manage what starts with your Mac.",
+    "startup.largefiles": "Inspect launch-agent and daemon files, executable paths, hashes and signing metadata. Reports can be compared over time.",
     "menu.hider": "Opens menu bar settings so you can tidy up icons.",
     "automation": "Opens Automator to build or run automations.",
     "ai.quickactions": "Checks your clipboard and hands the text to your AI tool.",
     "version.switcher": "Shows which Node, Python and Java versions are active.",
     "ssh.shortcuts": "Opens ~/.ssh/config so you can manage host shortcuts.",
-    "plugins": "Opens the app folder — a starting point for your own tools."
+    "plugins": "Reveals the Mac Toolbox app folder in Finder."
 ]
 
 // MARK: - Panel sections

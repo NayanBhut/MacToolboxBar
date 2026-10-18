@@ -52,7 +52,7 @@ let compactModuleIDs: Set<String> = [
     "menubar.clock", "quick.toggles", "system.awake", "timezones",
     // System
     "context.profiles", "window.manager", "system.privileged", "system.power", "system.focus", "battery.power",
-    "menu.hider", "startup.largefiles",
+    "menu.hider",
     // Network
     "network.ping", "automation", "ai.quickactions", "version.switcher", "ssh.shortcuts", "plugins",
     // Cleanup
