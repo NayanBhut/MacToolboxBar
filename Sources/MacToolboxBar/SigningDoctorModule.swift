@@ -1,4 +1,5 @@
 import CryptoKit
+import CoreFoundation
 import Foundation
 
 @MainActor
@@ -16,6 +17,12 @@ enum SigningDoctorCollector {
         return value.range(of: pattern, options: .regularExpression) != nil
     }
     static func permitted(_ value: Any, by allowed: Any) -> Bool {
+        // Declining a boolean capability does not request more privilege than a
+        // profile that permits it (for example get-task-allow in a release build).
+        if let actual = value as? NSNumber, let limit = allowed as? NSNumber,
+           CFGetTypeID(actual) == CFBooleanGetTypeID(), CFGetTypeID(limit) == CFBooleanGetTypeID() {
+            return !actual.boolValue || limit.boolValue
+        }
         if let actual = value as? String, let pattern = allowed as? String { return wildcard(actual, allowed: pattern) }
         if let actual = value as? [Any], let patterns = allowed as? [Any] { return actual.allSatisfy { item in patterns.contains { permitted(item, by: $0) } } }
         if let actual = value as? [String: Any], let patterns = allowed as? [String: Any] {

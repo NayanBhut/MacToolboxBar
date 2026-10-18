@@ -11,6 +11,7 @@ struct DiagnosticResult: Sendable {
 /// Bounded, read-only probes. File-backed output avoids pipe deadlocks on large reports.
 enum DiagnosticCommand {
     static func run(_ executable: String, _ arguments: [String] = [], timeout: TimeInterval = 8, tailOutput: Bool = false) -> DiagnosticResult {
+        guard !Task.isCancelled else { return DiagnosticResult(output: "Inspection cancelled.", exitCode: -1, timedOut: false) }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         guard FileManager.default.createFile(atPath: url.path, contents: nil),
               let handle = try? FileHandle(forWritingTo: url) else {

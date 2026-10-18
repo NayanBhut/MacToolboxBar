@@ -96,3 +96,34 @@ import Testing
     #expect(AudioSourceCollector.visible([idle, unknown, active], includeInactive: true).count == 3)
     #expect(unknown.text.contains("Unavailable"))
 }
+
+@Test func decliningAProfileBooleanCapabilityIsPermitted() {
+    #expect(SigningDoctorCollector.permitted(false, by: true))
+    #expect(!SigningDoctorCollector.permitted(true, by: false))
+    #expect(!SigningDoctorCollector.permitted(2, by: 1))
+}
+
+@MainActor private final class LifecycleInspection: InspectionModule {
+    var stops = 0
+    init() {
+        super.init(id: "test", title: "Test", symbol: "checkmark", info: "", collect: { request in
+            if request.option == "slow" { Thread.sleep(forTimeInterval: 0.1) }
+            return InspectionReport(summary: request.option)
+        })
+    }
+    override func stop() { stops += 1; super.stop() }
+}
+
+@Test @MainActor func refreshDoesNotDisableLifecycleMonitoringOrPublishStaleReports() async throws {
+    let module = LifecycleInspection()
+    module.option = "slow"
+    module.inspect()
+    module.option = "latest"
+    module.inspect()
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(module.stops == 0)
+    #expect(module.report?.summary == "latest")
+    #expect(!module.running)
+    module.stop()
+    #expect(module.stops == 1)
+}
