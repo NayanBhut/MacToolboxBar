@@ -22,27 +22,30 @@ final class AppState: ObservableObject {
     private let favoritesKey = "favoriteModules"
     private let presetKey = "selectedPreset"
     private let onboardingKey = "onboardingDone"
+    private let defaults: UserDefaults
+    private var runningModuleIDs: Set<String> = []
 
-    init() {
-        self.onboardingDone = UserDefaults.standard.bool(forKey: onboardingKey)
-        if let raw = UserDefaults.standard.string(forKey: presetKey),
+    init(defaults: UserDefaults = .standard, modules: [any Module]? = nil) {
+        self.defaults = defaults
+        self.onboardingDone = defaults.bool(forKey: onboardingKey)
+        if let raw = defaults.string(forKey: presetKey),
            let p = Preset(rawValue: raw) { self.preset = p } else { self.preset = nil }
 
-        let mods = Modules.all()
+        let mods = modules ?? Modules.all()
         self.allModules = mods
         self.statsModule = mods.first { $0.id == "system.stats" } as? SystemStatsModule
 
-        if let ids = UserDefaults.standard.stringArray(forKey: enabledKey) {
+        if let ids = defaults.stringArray(forKey: enabledKey) {
             self.enabled = Set(ids)
         } else {
             self.enabled = []
         }
-        if let ids = UserDefaults.standard.stringArray(forKey: disabledKey) {
+        if let ids = defaults.stringArray(forKey: disabledKey) {
             self.disabled = Set(ids)
         } else {
             self.disabled = []
         }
-        if let ids = UserDefaults.standard.stringArray(forKey: favoritesKey) {
+        if let ids = defaults.stringArray(forKey: favoritesKey) {
             self.favorites = Set(ids)
         } else {
             self.favorites = []
@@ -79,7 +82,7 @@ final class AppState: ObservableObject {
         } else {
             favorites.insert(id)
         }
-        UserDefaults.standard.set(Array(favorites), forKey: favoritesKey)
+        defaults.set(Array(favorites), forKey: favoritesKey)
     }
 
     var enabledModules: [any Module] {
@@ -99,15 +102,20 @@ final class AppState: ObservableObject {
     }
 
     private func persist() {
-        UserDefaults.standard.set(Array(enabled), forKey: enabledKey)
-        UserDefaults.standard.set(Array(disabled), forKey: disabledKey)
-        UserDefaults.standard.set(preset?.rawValue, forKey: presetKey)
-        UserDefaults.standard.set(onboardingDone, forKey: onboardingKey)
+        defaults.set(Array(enabled), forKey: enabledKey)
+        defaults.set(Array(disabled), forKey: disabledKey)
+        defaults.set(preset?.rawValue, forKey: presetKey)
+        defaults.set(onboardingDone, forKey: onboardingKey)
     }
 
     private func syncModules() {
         for m in allModules {
-            if enabled.contains(m.id) { m.start() } else { m.stop() }
+            if enabled.contains(m.id), runningModuleIDs.insert(m.id).inserted { m.start() }
+            else if !enabled.contains(m.id), runningModuleIDs.remove(m.id) != nil { m.stop() }
         }
+    }
+    func stopAll() {
+        for module in allModules where runningModuleIDs.contains(module.id) { module.stop() }
+        runningModuleIDs = []
     }
 }
