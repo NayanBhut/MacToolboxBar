@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: - App uninstaller
 
-struct InstalledApp: Identifiable {
+struct InstalledApp: Identifiable, Sendable {
     let id: String
     let name: String
     let path: String
@@ -21,11 +21,22 @@ final class AppUninstallerModule: Module, ObservableObject {
     @Published var apps: [InstalledApp] = []
     @Published var query: String = ""
     @Published var status: String = ""
+    @Published var previewApp: InstalledApp?
+    @Published var candidates: [UninstallCandidate] = []
+    @Published var selectedPaths: Set<String> = []
+    @Published var busy = false
+    @Published var trashedItems: [TrashedAppItem] = []
+    private var previewTask: Task<Void, Never>?
+    private var previewWorker: Task<[UninstallCandidate], Never>?
+    private var previewGeneration = 0
+    private var operationInProgress = false
 
     var view: AnyView { AnyView(AppUninstallerView(module: self)) }
     func commands() -> [Command] { [] }
     func start() { scan() }
-    func stop() {}
+    func stop() {
+        previewGeneration += 1; previewTask?.cancel(); previewWorker?.cancel(); if !operationInProgress { busy = false }
+    }
 
     var filtered: [InstalledApp] {
         guard !query.isEmpty else { return apps }
@@ -51,50 +62,52 @@ final class AppUninstallerModule: Module, ObservableObject {
     }
 
     func uninstall(_ app: InstalledApp) {
-        let alert = NSAlert()
-        alert.messageText = "Uninstall \(app.name)?"
-        alert.informativeText = "The app moves to the Trash, along with its caches and preferences."
-        alert.addButton(withTitle: "Move to Trash")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-
-        status = "Uninstalling \(app.name)…"
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let fm = FileManager.default
-            var removed: [String] = []
-            var failed: [String] = []
-
-            func trash(_ path: String) {
-                guard fm.fileExists(atPath: path) else { return }
-                do {
-                    try fm.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
-                    removed.append(path)
-                } catch {
-                    failed.append(path)
-                }
-            }
-
-            let bundleID = Bundle(path: app.path)?.bundleIdentifier
-            trash(app.path)
-            if let id = bundleID {
-                let home = NSHomeDirectory()
-                trash(home + "/Library/Caches/" + id)
-                trash(home + "/Library/Preferences/" + id + ".plist")
-                trash(home + "/Library/Application Support/" + id)
-                trash(home + "/Library/Saved Application State/" + id + ".savedState")
-                trash(home + "/Library/WebKit/" + id)
-            }
-
-            let removedCount = removed.count
-            let failedCount = failed.count
-            DispatchQueue.main.async {
-                self?.scan()
-                self?.status = failedCount == 0
-                    ? "Moved \(removedCount) item(s) to Trash."
-                    : "Removed \(removedCount), failed \(failedCount) (may need full disk access)."
-            }
+        guard !operationInProgress else { return }
+        stop()
+        previewApp = app; candidates = []; selectedPaths = [app.path]; busy = true
+        status = "Measuring uninstall candidates…"
+        let generation = previewGeneration
+        let path = app.path
+        let worker = Task.detached(priority: .utility) { UninstallPlan.collect(appPath: path) }
+        previewWorker = worker
+        previewTask = Task { [weak self] in
+            let items = await worker.value
+            guard !Task.isCancelled, let self, generation == self.previewGeneration else { return }
+            self.candidates = items; self.busy = false
+            self.status = "Review each path before moving it to Trash. Related data is optional."
         }
     }
+    func trashSelected() {
+        guard !busy, let app = previewApp else { return }
+        let selection = candidates.filter { selectedPaths.contains($0.path) }
+        guard !selection.isEmpty else { return }
+        let alert = NSAlert()
+        alert.messageText = "Move \(selection.count) selected item(s) to Trash?"
+        alert.informativeText = "Review for \(app.name). You can restore this operation while the items remain in Trash. Quit the app first to avoid recreated files."
+        alert.addButton(withTitle: "Move to Trash"); alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        busy = true; operationInProgress = true
+        previewTask = Task { [weak self] in
+            let result = await Task.detached(priority: .utility) { UninstallPlan.trash(selection) }.value
+            guard let self else { return }
+            self.trashedItems = result.items
+            self.status = "Moved \(result.items.count) item(s)." + (result.errors.isEmpty ? "" : "\n" + result.errors.joined(separator: "\n"))
+            self.previewApp = nil; self.candidates = []; self.busy = false; self.operationInProgress = false; self.scan()
+        }
+    }
+    func restoreLast() {
+        guard !busy else { return }
+        busy = true; operationInProgress = true
+        let items = trashedItems
+        previewTask = Task { [weak self] in
+            let result = await Task.detached(priority: .utility) { UninstallPlan.restore(items) }.value
+            guard let self else { return }
+            self.trashedItems = result.items
+            self.status = result.errors.isEmpty ? "Restored the last operation." : result.errors.joined(separator: "\n")
+            self.busy = false; self.operationInProgress = false; self.scan()
+        }
+    }
+
 }
 
 struct AppUninstallerView: View {
@@ -129,7 +142,7 @@ struct AppUninstallerView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 8)
-                            Button("Uninstall") { module.uninstall(app) }
+                            Button("Review…") { module.uninstall(app) }.disabled(module.busy)
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                                 .tint(.red)
@@ -144,6 +157,31 @@ struct AppUninstallerView: View {
             .frame(height: 210)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .textBackgroundColor).opacity(0.75)))
 
+            if let app = module.previewApp {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Uninstall review: \(app.name)").font(.headline)
+                    Text("Exact bundle-ID matches only. Shared group containers and guessed name matches are excluded. Sizes are allocated bytes and may not equal reclaimable space.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    ForEach(module.candidates) { candidate in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle(isOn: Binding(get: { module.selectedPaths.contains(candidate.path) }, set: { if $0 { module.selectedPaths.insert(candidate.path) } else { module.selectedPaths.remove(candidate.path) } })) {
+                                Text(candidate.path).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            }
+                            Text(candidate.bytes.map(InspectionSupport.bytes) ?? "Size unavailable")
+                                .foregroundStyle(.secondary)
+                            Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: candidate.path)]) }
+                        }.font(.caption)
+                    }
+                    FlowLayout {
+                        Button("Move Selected to Trash") { module.trashSelected() }.disabled(module.busy || module.selectedPaths.isEmpty || module.candidates.isEmpty)
+                        Button("Cancel Review") { module.stop(); module.previewApp = nil; module.candidates = [] }.disabled(module.busy)
+                    }.buttonStyle(.bordered).controlSize(.small)
+                }
+            }
+            if !module.trashedItems.isEmpty {
+                Button("Restore Last Uninstall") { module.restoreLast() }.disabled(module.busy)
+            }
+            if module.busy { ProgressView().controlSize(.small) }
             if !module.status.isEmpty {
                 Text(module.status).font(.system(size: 10.5)).foregroundStyle(.secondary)
             }
