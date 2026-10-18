@@ -100,7 +100,7 @@ enum BulkRenameEngine {
 @MainActor final class BulkRenameModule: Module, ObservableObject {
     let id = "tools.bulkrename"
     let title = "Bulk Rename"
-    let symbol = "pencil.and.list.clipboard"
+    let symbol = "square.and.pencil"
     let info = "Preview and undo literal filename replacements, prefixes, suffixes and numbering, inspired by PowerRename. Regular files only; existing names are never overwritten."
     let defaultPresets: Set<Preset> = [.general, .power, .developer]
     var menuBarTitle: String { "" }

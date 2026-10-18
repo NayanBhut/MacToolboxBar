@@ -87,7 +87,7 @@ enum TextWorkbench {
 @MainActor final class TextWorkbenchModule: Module, ObservableObject {
     let id = "ai.quickactions"
     let title = "Text Workbench"
-    let symbol = "text.badge.gearshape"
+    let symbol = "textformat"
     let info = "Offline clipboard transformations inspired by PowerToys Advanced Paste. Convert CSV and JSON, clean and deduplicate lines. Input and output stay in memory."
     let defaultPresets: Set<Preset> = [.general, .power, .developer]
     var menuBarTitle: String { "" }
@@ -116,8 +116,7 @@ struct TextWorkbenchView: View {
     @ObservedObject var job: ToolJob<String>
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextEditor(text: $module.input).font(.system(size: 11, design: .monospaced)).frame(height: 120).disabled(job.running)
-                .accessibilityLabel("Text transformation input")
+            PlainTextEditor(text: $module.input, editable: !job.running, label: "Text transformation input").frame(height: 120)
             Picker("Transform", selection: $module.operation) { ForEach(TextTransform.allCases) { Text($0.rawValue).tag($0) } }.disabled(job.running)
             FlowLayout {
                 Button("Use Clipboard") { module.useClipboard() }.disabled(job.running)

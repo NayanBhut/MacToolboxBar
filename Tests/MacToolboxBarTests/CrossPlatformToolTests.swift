@@ -11,6 +11,20 @@ private func withFileFixture(_ run: (URL) throws -> Void) throws {
     try run(root)
 }
 
+@Test @MainActor func dataEditorDisablesSmartSubstitutionsAndNewIconsExist() {
+    let view = PlainTextEditor.makeTextView()
+    #expect(view.enabledTextCheckingTypes == 0)
+    #expect(!view.isAutomaticTextCompletionEnabled)
+    #expect(!view.isAutomaticQuoteSubstitutionEnabled)
+    #expect(!view.isAutomaticDashSubstitutionEnabled)
+    #expect(!view.isAutomaticSpellingCorrectionEnabled)
+    #expect(!view.isAutomaticTextReplacementEnabled)
+    view.string = "alpha  \n\"quoted\",value"
+    #expect(view.string == "alpha  \n\"quoted\",value")
+    let modules: [any Module] = [FileUseModule(), ChecksumModule(), FileCompareModule(), BulkRenameModule(), StorageExplorerModule(), TextWorkbenchModule()]
+    #expect(modules.allSatisfy { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil })
+}
+
 @Test func streamedChecksumsMatchPublishedABCValuesAndRejectWrongExpectedHash() throws {
     try withFileFixture { root in
         let file = root.appendingPathComponent("input.bin")

@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor final class FileUseModule: InspectionModule {
     init() {
-        super.init(id: "dev.fileuse", title: "File Use Inspector", symbol: "doc.badge.gearshape",
+        super.init(id: "dev.fileuse", title: "File Use Inspector", symbol: "doc.text.magnifyingglass",
                    info: "Find accessible processes holding a selected file or files beneath a folder, inspired by PowerToys File Locksmith. Open handles do not necessarily mean an exclusive lock.",
                    pathPrompt: "Choose a file or folder. Folder scans are recursive and limited to 12 seconds.", allowsFiles: true,
                    collect: FileUseCollector.collect)
