@@ -1,65 +1,6 @@
 import AppKit
 import SwiftUI
 
-enum ToolboxIconStyle: String, CaseIterable, Identifiable {
-    case original = "Original"
-    case clock = "Clock"
-    case binaryClock = "Binary Clock"
-    var id: String { rawValue }
-}
-
-/// Code-drawn artwork; no dependency on the old clock's views, assets or timers.
-enum ToolboxIconArtwork {
-    static let previewDate = Date(timeIntervalSince1970: 37_476) // 10:24:36 UTC
-    static func image(_ style: ToolboxIconStyle, date: Date = previewDate, calendar: Calendar? = nil) -> NSImage {
-        var zone = calendar ?? Calendar(identifier: .gregorian)
-        if calendar == nil { zone.timeZone = TimeZone(secondsFromGMT: 0)! }
-        let reading = BinaryClockReading(date: date, use24Hour: true, calendar: zone)
-        return NSImage(size: NSSize(width: 1024, height: 1024), flipped: false) { _ in
-            let tile = NSBezierPath(roundedRect: NSRect(x: 60, y: 60, width: 904, height: 904), xRadius: 205, yRadius: 205)
-            NSGradient(starting: NSColor(srgbRed: 0.18, green: 0.39, blue: 0.96, alpha: 1), ending: NSColor(srgbRed: 0.53, green: 0.23, blue: 0.91, alpha: 1))?.draw(in: tile, angle: -45)
-            if style == .binaryClock {
-                for (column, digit) in reading.digits.enumerated() {
-                    for (row, weight) in BinaryClockReading.weights.enumerated() {
-                        let cell = NSBezierPath(roundedRect: NSRect(x: 194 + column * 100 + (column / 2) * 20, y: 652 - row * 116, width: 76, height: 76), xRadius: 17, yRadius: 17)
-                        NSColor.white.withAlphaComponent(BinaryClockReading.isLit(digit, weight: weight) ? 1 : 0.16).setFill()
-                        cell.fill()
-                        NSColor.white.withAlphaComponent(0.45).setStroke(); cell.lineWidth = 3; cell.stroke()
-                    }
-                }
-                for (index, title) in ["H", "M", "S"].enumerated() {
-                    drawText(title, at: NSPoint(x: 250 + index * 220, y: 782), size: 65)
-                }
-                let label = String(format: "%02d:%02d:%02d", reading.hour, reading.minute, reading.second)
-                drawText(label, at: NSPoint(x: 238, y: 155), size: 108)
-            } else {
-                NSColor.white.setFill(); NSBezierPath(ovalIn: NSRect(x: 198, y: 198, width: 628, height: 628)).fill()
-                NSColor(srgbRed: 0.18, green: 0.23, blue: 0.48, alpha: 1).setStroke()
-                for index in 0..<12 {
-                    let angle = Double(index) * .pi / 6
-                    let tick = NSBezierPath(); tick.lineWidth = 10
-                    tick.move(to: point(angle: angle, radius: 260)); tick.line(to: point(angle: angle, radius: 280)); tick.stroke()
-                }
-                hand(angle: .pi / 2 - (Double(reading.hour % 12) + Double(reading.minute) / 60) * .pi / 6, length: 145, width: 30)
-                hand(angle: .pi / 2 - Double(reading.minute) * .pi / 30, length: 223, width: 22)
-                NSColor(srgbRed: 0.56, green: 0.28, blue: 0.93, alpha: 1).setFill()
-                NSBezierPath(ovalIn: NSRect(x: 487, y: 487, width: 50, height: 50)).fill()
-            }
-            return true
-        }
-    }
-    private static func point(angle: Double, radius: Double) -> NSPoint {
-        NSPoint(x: 512 + cos(angle) * radius, y: 512 + sin(angle) * radius)
-    }
-    private static func hand(angle: Double, length: Double, width: CGFloat) {
-        let path = NSBezierPath(); path.lineWidth = width; path.lineCapStyle = .round
-        path.move(to: NSPoint(x: 512, y: 512)); path.line(to: point(angle: angle, radius: length)); path.stroke()
-    }
-    private static func drawText(_ text: String, at point: NSPoint, size: CGFloat) {
-        (text as NSString).draw(at: point, withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .semibold), .foregroundColor: NSColor.white])
-    }
-}
-
 @MainActor
 final class AppIconOptions: ObservableObject {
     static let shared = AppIconOptions()
@@ -96,7 +37,7 @@ final class AppIconOptions: ObservableObject {
         refreshDock(at: Date(), force: true)
     }
     func preview(_ style: ToolboxIconStyle) -> NSImage? {
-        style == .original ? originalImage : ToolboxIconArtwork.image(style)
+        style == .original ? (originalImage ?? ToolboxIconArtwork.image(.original)) : ToolboxIconArtwork.image(style)
     }
     /// Finder custom icons are written only on Apply, never once per second.
     func apply(_ choice: ToolboxIconStyle) {

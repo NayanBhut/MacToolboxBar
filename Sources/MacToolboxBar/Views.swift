@@ -161,37 +161,12 @@ struct AppLogo: View {
     @ObservedObject private var iconOptions = AppIconOptions.shared
 
     var body: some View {
-        Group {
-            if let icon = iconOptions.preview(iconOptions.style) {
-                Image(nsImage: icon)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: size, height: size)
-            } else {
-                ZStack {
-                    RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(red: 0.25, green: 0.5, blue: 1.0),
-                                         Color(red: 0.62, green: 0.35, blue: 1.0)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    Image(systemName: "wrench.and.screwdriver.fill")
-                        .font(.system(size: size * 0.47, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-                .frame(width: size, height: size)
-            }
-        }
-        .accessibilityLabel("Mac Toolbox logo")
+        Image(nsImage: iconOptions.preview(iconOptions.style) ?? ToolboxIconArtwork.image(.original))
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .accessibilityLabel("Mac Toolbox logo")
     }
-
-    static let bundleIcon: NSImage? = {
-        guard let path = Bundle.main.path(forResource: "AppIcon", ofType: "icns") else { return nil }
-        return NSImage(contentsOfFile: path)
-    }()
 }
 
 struct ModuleBadge: View {

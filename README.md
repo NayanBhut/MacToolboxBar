@@ -71,6 +71,17 @@ The integrated stopwatch uses ContinuousClock elapsed time rather than counting 
 
 Settings and the Binary Clock card offer **Original**, **Clock** and **Binary Clock** app-icon previews with explicit Apply and Restore actions. These use newly drawn artwork. The app's existing menu bar display is configured separately. Finder uses a fixed icon (10:24:36 for Binary Clock); the Dock's binary icon shows live local 24-hour time when **Show app in Dock** is enabled. Dock visibility defaults off, matching the menu bar app's existing behavior. Finder custom icons are written only when Apply is clicked, through NSWorkspace; the app's bundled original icon remains intact. Failures leave the previous selection intact. App-icon and Dock preferences are included in Settings Backup.
 
+## Icon artwork
+
+The main icon uses a silver toolbox with a cyan latch on a navy tile. Clock and Binary Clock share the same materials and palette; their artwork omits tiny labels. Resolution-independent AppKit paths are the source for both the runtime variants and packaged main icon. The `.icns` includes all ten standard 16–1024 pixel representations. Size and background previews are in `Design/AppIcon-Preview.png`.
+
+Regenerate assets from the repository root:
+
+```sh
+swiftc Sources/MacToolboxBar/BinaryClockReading.swift Sources/MacToolboxBar/ToolboxIconArtwork.swift Scripts/GenerateAppIcons.swift -o .build/generate-app-icons
+.build/generate-app-icons
+```
+
 ## Local data and permissions
 
 Preferences use UserDefaults. Opt-in inspection history, manually saved change baselines and bounded sleep/wake battery events live under `~/Library/Application Support/MacToolboxBar/Inspections`. Report history can contain paths and system details; it is plaintext with owner-only file permissions. Use each tool's Clear report history action to remove its history. Turning report persistence off removes its archive and leaves the current session's in-memory reports available.
