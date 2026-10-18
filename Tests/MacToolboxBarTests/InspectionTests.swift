@@ -15,3 +15,17 @@ import Testing
     #expect(report.summary.contains("Choose an existing"))
     #expect(report.sections.isEmpty)
 }
+
+@Test func signingWildcardsAreAnchoredAndEscapeDots() {
+    #expect(SigningDoctorCollector.wildcard("TEAM.com.example.app", allowed: "TEAM.com.example.*"))
+    #expect(!SigningDoctorCollector.wildcard("TEAMxcomxexample.app", allowed: "TEAM.com.example.*"))
+    #expect(!SigningDoctorCollector.wildcard("prefixTEAM.com.example.app", allowed: "TEAM.com.example.*"))
+    #expect(SigningDoctorCollector.permitted(["group.one"], by: ["group.*"]))
+    #expect(!SigningDoctorCollector.permitted(["group.two"], by: ["group.one"]))
+}
+
+@Test func signingReportsExpirationTeamAndEntitlementMismatches() {
+    let profile: [String: Any] = ["ExpirationDate": Date(timeIntervalSince1970: 1), "TeamIdentifier": ["TEAM"], "ApplicationIdentifierPrefix": ["PREFIX"], "Entitlements": ["application-identifier": "PREFIX.com.example.*", "get-task-allow": false]]
+    let warnings = SigningDoctorCollector.profileFindings(profile, bundleID: "com.other.app", team: "OTHER", entitlements: ["get-task-allow": true], now: Date())
+    #expect(warnings.count == 4)
+}

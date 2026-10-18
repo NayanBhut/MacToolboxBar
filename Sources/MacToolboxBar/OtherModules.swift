@@ -333,6 +333,7 @@ enum Modules {
         [
             SystemStatsModule(),
             ProjectResourceModule(),
+            SigningDoctorModule(),
             BrowserTabsModule(),
             MoleCleanerModule(),
             QuickTogglesModule(),
