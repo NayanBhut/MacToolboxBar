@@ -1,6 +1,6 @@
 # Mac Toolbox
 
-A native SwiftUI menu bar toolbox for macOS 13 and later. The current catalog contains 66 entries, including diagnostics, utilities and explicitly named system-setting shortcuts.
+A native SwiftUI menu bar toolbox for macOS 13 and later. The current catalog contains 67 entries, including diagnostics, utilities and explicitly named system-setting shortcuts.
 
 ## Run and verify
 
@@ -23,6 +23,8 @@ open MacToolboxBar.app
 ```
 
 Ad-hoc builds can require refreshing macOS privacy grants after their executable changes. Distribution with a stable signing identity is separate work.
+
+Before re-signing a development bundle, use **Restore Original Icon** in Settings if a custom Finder icon is applied. Finder custom icons add FinderInfo/resource-fork metadata: standard `codesign --verify --deep` still checks the sealed code and resources successfully, while `--strict` rejects that metadata. Restore removes the custom icon before strict verification and signing.
 
 ## Current improvements
 
@@ -58,6 +60,16 @@ These are native implementations of selected ideas, not ports or bundled copies 
 Bulk rename never falls back to an overwriting rename. If a batch fails after some names changed, it attempts to roll those names back and retains undo records for any remaining changes. Undo refuses changed sources and occupied original paths. Review all filenames before applying a preview.
 
 CSV imports need unique nonempty headers and consistent column counts. Values import as strings. CSV export quotes cells and prefixes formula-like content with an apostrophe for spreadsheet safety; that prefix changes the exported text deliberately. Text input is limited to 1 MiB and output to 4 MiB. Text contents are excluded from the Details diagnostic report.
+
+## Binary Clock
+
+The desktop clock is a compact 200 × 184 point window (plus its title bar), with a small grid and short stopwatch controls. The in-app preview uses the same compact grid.
+
+Binary Clock (Tools) is a clean native implementation inspired by the local Desktop Binary Clock project by Kai Azim and Nayan Bhut. The original app's entry points, views, timers and private window APIs are not imported. It provides a six-column binary-coded decimal display and all 15 original light/dark palette colors, with 12/24-hour selection, a reading guide, optional template-image menu bar display and a movable desktop window that can join all Spaces. The desktop window opens only on request; it can optionally stay above other windows. Its position, color and display options are remembered. It uses public AppKit window APIs and the toolbox's whole-second scheduler, resynchronizing after system clock, time-zone and wake events.
+
+The integrated stopwatch uses ContinuousClock elapsed time rather than counting timer callbacks. It includes sleep, supports start/pause/reset and survives switching views. It is session-only and pauses when the module is disabled. A hidden clock does not maintain its own timer unless the desktop window is open or the stopwatch is running; the menu bar uses the app's existing clock ticker. Original MIT attribution is preserved in [ThirdPartyNotices/Desktop-Binary-Clock-LICENSE.txt](ThirdPartyNotices/Desktop-Binary-Clock-LICENSE.txt) and in the app bundle's Resources/ThirdPartyNotices folder.
+
+Settings and the Binary Clock card offer **Original**, **Clock** and **Binary Clock** app-icon previews with explicit Apply and Restore actions. These use newly drawn artwork. The app's existing menu bar display is configured separately. Finder uses a fixed icon (10:24:36 for Binary Clock); the Dock's binary icon shows live local 24-hour time when **Show app in Dock** is enabled. Dock visibility defaults off, matching the menu bar app's existing behavior. Finder custom icons are written only when Apply is clicked, through NSWorkspace; the app's bundled original icon remains intact. Failures leave the previous selection intact. App-icon and Dock preferences are included in Settings Backup.
 
 ## Local data and permissions
 

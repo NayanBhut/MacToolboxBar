@@ -13,12 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let titleClock = WallClockTicker()
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
-
-        if let path = Bundle.main.path(forResource: "AppIcon", ofType: "icns"),
-           let icon = NSImage(contentsOfFile: path) {
-            NSApp.applicationIconImage = icon
-        }
+        AppIconOptions.shared.start()
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
@@ -74,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor func updateMenuBarTitle() {
+        AppIconOptions.shared.refreshDock(at: Date())
         let state = AppState.shared
         let mode = MenuBarMode(rawValue: UserDefaults.standard.string(forKey: "menuBarMode") ?? "") ?? .both
         let enabledIds = Set(state.enabledModules.map { $0.id })
@@ -96,6 +92,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let title = parts.isEmpty ? "🧰" : parts.joined(separator: "  ")
         if statusItem?.button?.title != title { statusItem?.button?.title = title }
+        let binary = state.enabledModules.first { $0.id == "tools.binaryclock" } as? BinaryClockModule
+        if let binary, binary.showInMenuBar {
+            let reading = BinaryClockReading(date: Date(), use24Hour: binary.use24Hour)
+            statusItem?.button?.image = reading.menuBarImage()
+            statusItem?.button?.imagePosition = .imageLeading
+            statusItem?.button?.setAccessibilityLabel("Mac Toolbox, binary clock \(reading.text)")
+        } else {
+            statusItem?.button?.image = nil
+            statusItem?.button?.setAccessibilityLabel("Mac Toolbox")
+        }
     }
 
     @objc private func resyncTitleClock(_ notification: Notification) {

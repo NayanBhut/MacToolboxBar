@@ -158,10 +158,11 @@ func category(for moduleID: String) -> ModuleCategory {
 
 struct AppLogo: View {
     let size: CGFloat
+    @ObservedObject private var iconOptions = AppIconOptions.shared
 
     var body: some View {
         Group {
-            if let icon = AppLogo.bundleIcon {
+            if let icon = iconOptions.preview(iconOptions.style) {
                 Image(nsImage: icon)
                     .resizable()
                     .interpolation(.high)
@@ -739,6 +740,7 @@ struct SettingsView: View {
                             UserDefaults.standard.set(newValue.rawValue, forKey: "menuBarMode")
                         }
                     }
+                    AppIconOptionsView().padding(.top, 8)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {

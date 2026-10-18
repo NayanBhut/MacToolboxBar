@@ -60,6 +60,9 @@ final class ToolDetailsModel: ObservableObject {
         func add(_ title: String, _ text: String) { sections.append(DetailSection(title: title, text: text)) }
         add("About these readings", "\(moduleInfo[module.id] ?? module.info)\n\nCard values reflect the tool's current stored readings. Refresh the original tool to update those readings. System probes are collected when this panel opens or refreshes; their sources and failures are shown alongside the data.")
         switch module {
+        case let m as BinaryClockModule:
+            add("Binary clock", "Current display: \(m.reading.text)\nZone: \(TimeZone.autoupdatingCurrent.identifier)\n24-hour time: \(m.use24Hour)\nColor: \(m.colorName)\nMenu bar display: \(m.showInMenuBar)\nDesktop window visible: \(m.desktopVisible)\nKeep above other windows: \(m.keepOnTop)\n\nSix binary-coded decimal columns, with row weights 8, 4, 2 and 1. Time comes directly from the system clock and refreshes at whole-second boundaries.")
+            add("Stopwatch", "Elapsed: \(m.stopwatchText)\nRunning: \(m.stopwatch.isRunning)\nUses ContinuousClock, includes system sleep, and is independent of wall-clock edits. Session only; disabling the tool pauses it.")
         case let m as FileCompareModule:
             add("Comparison status", "\(m.job.result?.summary ?? m.job.status)\nLeft: \(m.left)\nRight: \(m.right)\nCompared text is omitted from this diagnostic view.")
         case let m as TextWorkbenchModule:

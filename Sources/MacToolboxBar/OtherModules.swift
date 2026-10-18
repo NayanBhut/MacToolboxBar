@@ -214,6 +214,7 @@ enum Modules {
             QRCodeModule(),
             FocusModule(),
             MenuBarClockModule(),
+            BinaryClockModule(),
             GitDashboardModule(),
             JSONToolsModule(),
             DockerModule(),

@@ -363,6 +363,8 @@ struct ToolboxSettings: Codable {
     var clockFormatIndex: Int?
     var panelCategory: String?
     var menuBarMode: String?
+    var appIconStyle: String?
+    var showAppInDock: Bool?
     var snippets: [String] = []
     var worldClocks: [String] = []
 }
@@ -392,6 +394,8 @@ final class SettingsBackupModule: Module, ObservableObject {
         s.clockFormatIndex = d.object(forKey: "clockFormatIndex") as? Int
         s.panelCategory = d.string(forKey: "panelCategory")
         s.menuBarMode = d.string(forKey: "menuBarMode")
+        s.appIconStyle = d.string(forKey: "toolboxAppIcon")
+        s.showAppInDock = d.object(forKey: "showAppInDock") as? Bool
         s.snippets = d.stringArray(forKey: "textSnippets") ?? []
         s.worldClocks = d.stringArray(forKey: "worldClockZones") ?? []
         return s
@@ -435,6 +439,8 @@ final class SettingsBackupModule: Module, ObservableObject {
         if let clock = s.clockFormatIndex { d.set(clock, forKey: "clockFormatIndex") }
         if let panel = s.panelCategory { d.set(panel, forKey: "panelCategory") }
         if let mode = s.menuBarMode { d.set(mode, forKey: "menuBarMode") }
+        if let icon = s.appIconStyle.flatMap(ToolboxIconStyle.init(rawValue:)) { AppIconOptions.shared.apply(icon) }
+        if let show = s.showAppInDock { AppIconOptions.shared.showInDock = show }
         d.set(s.snippets, forKey: "textSnippets")
         d.set(s.worldClocks, forKey: "worldClockZones")
     }
