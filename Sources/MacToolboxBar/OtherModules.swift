@@ -335,6 +335,7 @@ enum Modules {
             ProjectResourceModule(),
             SigningDoctorModule(),
             ChangeInspectorModule(),
+            EnvironmentInspectorModule(),
             BrowserTabsModule(),
             MoleCleanerModule(),
             QuickTogglesModule(),

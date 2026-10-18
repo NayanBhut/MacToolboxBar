@@ -47,3 +47,14 @@ import Testing
     #expect(ChangeInspectorCollector.compare(old, grown).count == 1)
     #expect(ChangeInspectorCollector.compare(old, grown).lines.first?.contains("+") == true)
 }
+
+@Test func executableResolutionPreservesSearchOrderAndDeduplicatesPaths() {
+    let paths = EnvironmentInspectorCollector.candidates("node", paths: ["/a", "/b", "/a"], executable: { _ in true })
+    #expect(paths == ["/a/node", "/b/node"])
+}
+
+@Test func shellParserIgnoresStartupNoiseAndKeepsOnlyAllowlistedMarkers() {
+    let value = EnvironmentInspectorCollector.parseShell("welcome\n__MTB_PATH__=/one:/two\n__MTB_CMD__=node\t/one/node\n__MTB_CMD__=docker\t\nother output")
+    #expect(value.path == "/one:/two")
+    #expect(value.resolved == ["node": "/one/node"])
+}
