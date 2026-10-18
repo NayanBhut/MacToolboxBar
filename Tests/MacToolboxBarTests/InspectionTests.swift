@@ -29,3 +29,21 @@ import Testing
     let warnings = SigningDoctorCollector.profileFindings(profile, bundleID: "com.other.app", team: "OTHER", entitlements: ["get-task-allow": true], now: Date())
     #expect(warnings.count == 4)
 }
+
+@Test func snapshotDiffDoesNotTreatUnavailableCategoriesAsRemoved() {
+    let old = SystemInspectionSnapshot(version: 1, date: Date(), scope: "system", categories: ["DNS": ["a": "1"], "Ports": ["server": "Listening"]])
+    let new = SystemInspectionSnapshot(version: 1, date: Date(), scope: "system", categories: ["DNS": ["a": "2", "b": "3"]])
+    let result = ChangeInspectorCollector.compare(old, new)
+    #expect(result.count == 2)
+    #expect(result.unavailable.count == 1)
+    #expect(!result.lines.contains { $0.contains("Removed") })
+}
+
+@Test func snapshotDiffIgnoresCollectionTimeAndReportsFolderGrowth() {
+    let old = SystemInspectionSnapshot(version: 1, date: .distantPast, scope: "/project", categories: ["Build-folder bytes": [".build": "1024"]])
+    let same = SystemInspectionSnapshot(version: 1, date: Date(), scope: "/project", categories: old.categories)
+    #expect(ChangeInspectorCollector.compare(old, same).count == 0)
+    let grown = SystemInspectionSnapshot(version: 1, date: Date(), scope: "/project", categories: ["Build-folder bytes": [".build": "2048"]])
+    #expect(ChangeInspectorCollector.compare(old, grown).count == 1)
+    #expect(ChangeInspectorCollector.compare(old, grown).lines.first?.contains("+") == true)
+}
