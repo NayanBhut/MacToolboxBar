@@ -338,6 +338,7 @@ enum Modules {
             EnvironmentInspectorModule(),
             SleepDetectiveModule(),
             DiskExplainerModule(),
+            AudioSourceModule(),
             BrowserTabsModule(),
             MoleCleanerModule(),
             QuickTogglesModule(),

@@ -87,3 +87,12 @@ import Testing
     #expect(text[0].contains("Private size: Not reported"))
     #expect(text[0].contains("Purgeable: Not reported"))
 }
+
+@Test func audioUnknownActivityIsNotHiddenAsIdle() {
+    let active = AudioClientReading(pid: 1, name: "Active", bundle: "a", input: false, output: true, inputDevices: [], outputDevices: [])
+    let idle = AudioClientReading(pid: 2, name: "Idle", bundle: "b", input: false, output: false, inputDevices: [], outputDevices: [])
+    let unknown = AudioClientReading(pid: 3, name: "Unknown", bundle: "c", input: nil, output: nil, inputDevices: [], outputDevices: [])
+    #expect(AudioSourceCollector.visible([idle, unknown, active], includeInactive: false).map(\.pid) == [1, 3])
+    #expect(AudioSourceCollector.visible([idle, unknown, active], includeInactive: true).count == 3)
+    #expect(unknown.text.contains("Unavailable"))
+}
