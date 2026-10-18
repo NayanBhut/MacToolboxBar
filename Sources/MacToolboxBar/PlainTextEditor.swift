@@ -1,6 +1,21 @@
 import AppKit
 import SwiftUI
 
+/// AppKit has no per-view period-substitution switch. Handle ordinary spaces
+/// directly so the input context cannot replace two spaces with a period.
+/// Keep composed input and modifier shortcuts on AppKit's normal input path.
+final class LiteralTextView: NSTextView {
+    override func keyDown(with event: NSEvent) {
+        if event.characters == " ",
+           event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+           !hasMarkedText() {
+            insertText(" ", replacementRange: selectedRange())
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+}
+
 /// Exact text entry for data tools: no smart quotes, periods, dashes or spelling
 /// replacements. Standard system text editing can silently change CSV and code.
 struct PlainTextEditor: NSViewRepresentable {
@@ -8,7 +23,7 @@ struct PlainTextEditor: NSViewRepresentable {
     var editable = true
     var label = "Plain text input"
     static func makeTextView() -> NSTextView {
-        let view = NSTextView()
+        let view = LiteralTextView()
         view.isRichText = false; view.importsGraphics = false; view.allowsUndo = true
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false

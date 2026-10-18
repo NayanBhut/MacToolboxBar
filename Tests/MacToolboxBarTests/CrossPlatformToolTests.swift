@@ -21,6 +21,12 @@ private func withFileFixture(_ run: (URL) throws -> Void) throws {
     #expect(!view.isAutomaticTextReplacementEnabled)
     view.string = "alpha  \n\"quoted\",value"
     #expect(view.string == "alpha  \n\"quoted\",value")
+    view.string = "alpha"
+    view.setSelectedRange(NSRange(location: 5, length: 0))
+    let space = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)!
+    view.keyDown(with: space)
+    view.keyDown(with: space)
+    #expect(view.string == "alpha  ")
     let modules: [any Module] = [FileUseModule(), ChecksumModule(), FileCompareModule(), BulkRenameModule(), StorageExplorerModule(), TextWorkbenchModule()]
     #expect(modules.allSatisfy { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil })
 }
