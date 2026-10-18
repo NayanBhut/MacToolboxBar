@@ -72,6 +72,9 @@ final class BrowserTabsModule: Module, ObservableObject {
     @Published var connectHeap = false
     @Published var chromePort = "9222"
     @Published var bravePort = "9223"
+    @Published var readBrowserLabels = false
+    @Published var reportedMemory: [String: BrowserReportedMemory] = [:]
+    @Published var memoryLabelStatus = ""
     private var refreshTask: Task<Void, Never>?
 
     var view: AnyView { AnyView(BrowserTabsView(module: self)) }
@@ -89,8 +92,14 @@ final class BrowserTabsModule: Module, ObservableObject {
         status = "Reading tabs and process memory…"
         heaps = [:]
         heapStatus = ""
+        reportedMemory = [:]; memoryLabelStatus = ""
         let names = Set(NSWorkspace.shared.runningApplications.compactMap(\.localizedName))
         let ports = connectHeap ? ["chrome": Int(chromePort) ?? 0, "brave": Int(bravePort) ?? 0] : [:]
+        let readLabels = readBrowserLabels
+        let browserPIDs = Dictionary(NSWorkspace.shared.runningApplications.compactMap { app -> (String, Int32)? in
+            guard let key = ["com.google.Chrome": "chrome", "com.brave.Browser": "brave"][app.bundleIdentifier ?? ""] else { return nil }
+            return (key, app.processIdentifier)
+        }, uniquingKeysWith: { first, _ in first })
         refreshTask = Task { [weak self] in
             let result = await Task.detached { Self.collect(runningNames: names) }.value
             guard !Task.isCancelled, let self else { return }
@@ -98,6 +107,11 @@ final class BrowserTabsModule: Module, ObservableObject {
             self.processes = result.processes
             self.sampledAt = Date()
             self.status = result.errors.isEmpty ? "\(result.tabs.count) tabs · \(result.processes.filter { $0.browser != nil }.count) browser processes" : result.errors.joined(separator: "\n")
+            if readLabels {
+                let memory = await Task.detached(priority: .utility) { BrowserTabMemoryReader.read(tabs: result.tabs, pids: browserPIDs) }.value
+                guard !Task.isCancelled else { return }
+                self.reportedMemory = memory.readings; self.memoryLabelStatus = memory.message
+            }
             if !ports.isEmpty {
                 self.heapStatus = "Reading connected Chromium page heaps…"
                 let readings = await BrowserHeapReader.read(tabs: result.tabs, ports: ports)
@@ -207,9 +221,11 @@ struct BrowserTabsView: View {
     @ObservedObject var module: BrowserTabsModule
     @State private var showProcesses = false
     @State private var heapFirst = false
+    @State private var memoryFirst = false
     private func bytes(_ n: UInt64) -> String { ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .memory) }
     private var filtered: [BrowserTabItem] {
         let list = module.tabs.filter { module.query.isEmpty || ($0.title + " " + $0.url).localizedCaseInsensitiveContains(module.query) }
+        if memoryFirst { return list.sorted { (module.reportedMemory[$0.id]?.bytes ?? 0) > (module.reportedMemory[$1.id]?.bytes ?? 0) } }
         return heapFirst ? list.sorted { (module.heaps[$0.id]?.used ?? -1) > (module.heaps[$1.id]?.used ?? -1) } : list
     }
     var body: some View {
@@ -234,7 +250,7 @@ struct BrowserTabsView: View {
                     }
                 }
             }
-            Text("Process RAM (RSS) includes overhead and can count shared pages twice. Tabs can share processes; exact RAM per tab is unavailable here.")
+            Text("Process RAM (RSS) includes overhead and can count shared pages twice. Tabs can share processes; browser-reported tab readings below use a separate source and should not be summed with RSS.")
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             let unassigned = module.processes.filter { $0.browser == nil }
             if !unassigned.isEmpty {
@@ -244,7 +260,7 @@ struct BrowserTabsView: View {
             DisclosureGroup("Per-tab heap connection (Chrome / Brave)") {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle("Read page metrics from an existing local debugging session", isOn: $module.connectHeap)
-                    HStack {
+                    FlowLayout {
                         Text("Chrome port"); TextField("9222", text: $module.chromePort).frame(width: 60)
                         Text("Brave port"); TextField("9223", text: $module.bravePort).frame(width: 60)
                     }
@@ -253,6 +269,11 @@ struct BrowserTabsView: View {
                     if !module.heapStatus.isEmpty { Text(module.heapStatus).font(.caption2).textSelection(.enabled) }
                 }.padding(.top, 6)
             }.font(.caption)
+            Toggle("Read browser-displayed tab memory (Accessibility)", isOn: $module.readBrowserLabels).font(.caption).disabled(module.refreshing)
+            if !module.memoryLabelStatus.isEmpty {
+                Text(module.memoryLabelStatus).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Toggle("Largest browser-reported tab memory first", isOn: $memoryFirst).font(.caption).disabled(module.reportedMemory.isEmpty)
             Toggle("Largest measured JS heap first", isOn: $heapFirst).font(.caption).disabled(module.heaps.isEmpty)
             processBreakdown
             ForEach(filtered) { tab in
@@ -264,10 +285,14 @@ struct BrowserTabsView: View {
                     }
                     Text(tab.url).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                     Text("\(BrowserTabsModule.browserName(tab.browser)) · Window \(windowNumber(tab)) · Tab \(tab.tabIndex) · \(tab.domain)").font(.caption2).foregroundStyle(.secondary)
+                    if let memory = module.reportedMemory[tab.id] {
+                        Text("Browser-reported tab memory: \(memory.displayedValue) · may be cached")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                     if let heap = module.heaps[tab.id] {
                         Text("JS heap: \(bytes(UInt64(max(0, heap.used)))) used / \(bytes(UInt64(max(0, heap.allocated)))) allocated").font(.caption).foregroundStyle(.orange)
                         if let nodes = heap.nodes { Text("\(nodes) DOM nodes · \(heap.documents ?? 0) documents · \(heap.listeners ?? 0) event listeners").font(.caption2).foregroundStyle(.secondary) }
-                    } else {
+                    } else if module.reportedMemory[tab.id] == nil {
                         Text("Per-tab RAM unavailable\(module.connectHeap ? " · JS heap not measured" : " · connect a debugging session for JS heap")").font(.caption2).foregroundStyle(.secondary)
                     }
                 }.padding(9).frame(maxWidth: .infinity, alignment: .leading).background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
