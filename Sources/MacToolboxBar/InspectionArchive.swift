@@ -10,11 +10,11 @@ struct InspectionHistoryEntry: Identifiable, Codable, Sendable {
 enum InspectionArchive {
     private static let queue = DispatchQueue(label: "MacToolbox.inspection-history", qos: .utility)
     static func bounded(_ entries: [InspectionHistoryEntry]) -> [InspectionHistoryEntry] {
-        var bytes = 0
+        var bytes = 2 // JSON array delimiters, plus one separator per entry below.
         return Array(entries.prefix(10)).filter { entry in
             let size = (try? JSONEncoder().encode(entry).count) ?? 2_000_001
-            guard bytes + size <= 2_000_000 else { return false }
-            bytes += size; return true
+            guard bytes + size + 1 <= 2_000_000 else { return false }
+            bytes += size + 1; return true
         }
     }
     static func file(id: String) throws -> URL {

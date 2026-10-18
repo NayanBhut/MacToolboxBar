@@ -309,7 +309,7 @@ struct PanelView: View {
                     categoryBar
                         .padding(.top, 8)
                 }
-                if !state.commandQuery.isEmpty {
+                if !state.commandQuery.isEmpty && !state.filteredCommands(state.commandQuery).isEmpty {
                     commandResults
                 }
             }
