@@ -1,0 +1,24 @@
+# Swift Package Manager build products and generated workspace state
+/.build/
+/.swiftpm/
+/DerivedData/
+
+# Generated app executable and signature; retain Info.plist and icon resources
+/MacToolboxBar.app/Contents/MacOS/
+/MacToolboxBar.app/Contents/_CodeSignature/
+
+# Local snapshots and macOS / editor state
+/Backups/
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.swp
+*.swo
+
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.pfx
