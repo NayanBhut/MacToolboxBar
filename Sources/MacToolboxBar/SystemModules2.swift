@@ -365,6 +365,7 @@ struct ToolboxSettings: Codable {
     var menuBarMode: String?
     var appIconStyle: String?
     var showAppInDock: Bool?
+    var pomodoroDurationSeconds: Int?
     var snippets: [String] = []
     var worldClocks: [String] = []
 }
@@ -396,6 +397,7 @@ final class SettingsBackupModule: Module, ObservableObject {
         s.menuBarMode = d.string(forKey: "menuBarMode")
         s.appIconStyle = d.string(forKey: "toolboxAppIcon")
         s.showAppInDock = d.object(forKey: "showAppInDock") as? Bool
+        s.pomodoroDurationSeconds = d.object(forKey: "pomodoro.durationSeconds") as? Int
         s.snippets = d.stringArray(forKey: "textSnippets") ?? []
         s.worldClocks = d.stringArray(forKey: "worldClockZones") ?? []
         return s
@@ -441,6 +443,7 @@ final class SettingsBackupModule: Module, ObservableObject {
         if let mode = s.menuBarMode { d.set(mode, forKey: "menuBarMode") }
         if let icon = s.appIconStyle.flatMap(ToolboxIconStyle.init(rawValue:)) { AppIconOptions.shared.apply(icon) }
         if let show = s.showAppInDock { AppIconOptions.shared.showInDock = show }
+        if let duration = s.pomodoroDurationSeconds, (1...86400).contains(duration) { d.set(duration, forKey: "pomodoro.durationSeconds") }
         d.set(s.snippets, forKey: "textSnippets")
         d.set(s.worldClocks, forKey: "worldClockZones")
     }

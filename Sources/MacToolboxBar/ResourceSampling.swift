@@ -56,7 +56,12 @@ struct ProcessResourceSample: Sendable {
                   proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsd, Int32(MemoryLayout.size(ofValue: bsd))) == MemoryLayout.size(ofValue: bsd) else { continue }
             var name = [CChar](repeating: 0, count: 256)
             proc_name(pid, &name, UInt32(name.count))
-            items.append(Entry(item: ProcessItem(id: pid, pid: pid, name: String(cString: name), residentBytes: task.pti_resident_size),
+            var usage = rusage_info_v2()
+            let usageResult = withUnsafeMutablePointer(to: &usage) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
+            }
+            items.append(Entry(item: ProcessItem(id: pid, pid: pid, name: String(cString: name), residentBytes: task.pti_resident_size,
+                                               footprintBytes: usageResult == 0 ? usage.ri_phys_footprint : nil),
                                cpuNanoseconds: task.pti_total_user + task.pti_total_system,
                                started: bsd.pbi_start_tvsec * 1_000_000 + bsd.pbi_start_tvusec))
         }

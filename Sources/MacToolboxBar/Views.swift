@@ -25,7 +25,7 @@ let moduleInfo: [String: String] = [
     "dev.cache": "Measure shows cache sizes. Clean deletes a cache folder — it gets recreated automatically.",
     "dev.encoding": "Type input, then transform it: Base64, SHA-256, UUID, timestamp or regex.",
     "screenshot.ocr": "Click Capture Selection, drag over any screen area, and its text appears below.",
-    "productivity.pomodoro": "Start the timer and add tasks below. Pause or Reset controls the session.",
+    "productivity.pomodoro": "Choose minutes and seconds, Set Duration, then Start. Pause, reset or add five minutes to the current session.",
     "context.profiles": "Pick a mode to apply its quick set of actions.",
     "privacy.monitor": "Live list of open network connections. Hit Refresh to re-scan.",
     "calendar.next": "Your meetings for the next 24 hours. Refresh if stale — permission lives in System Settings → Privacy → Calendars.",
@@ -453,7 +453,8 @@ struct PanelView: View {
 
     private var moduleList: some View {
         GeometryReader { geometry in
-            ScrollView(.vertical, showsIndicators: true) {
+            ScrollViewReader { proxy in
+              ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 10) {
                     if visibleModules.isEmpty {
                         VStack(spacing: 6) {
@@ -491,9 +492,14 @@ struct PanelView: View {
                         }
                     }
                 }
+                .id("category-top")
                 .frame(width: max(0, geometry.size.width - 28), alignment: .leading)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
+              }
+              .onChange(of: selectedCategory) { _ in
+                  proxy.scrollTo("category-top", anchor: .top)
+              }
             }
         }
         .frame(minHeight: 0, idealHeight: 520, maxHeight: .infinity)

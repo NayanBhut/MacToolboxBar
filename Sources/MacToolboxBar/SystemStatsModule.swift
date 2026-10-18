@@ -9,6 +9,7 @@ struct ProcessItem: Identifiable, Hashable, Sendable {
     let pid: Int32
     let name: String
     let residentBytes: UInt64
+    let footprintBytes: UInt64?
     var cpuPercent: Double = 0
 }
 
@@ -29,6 +30,8 @@ final class SystemStatsModule: Module, ObservableObject {
     @Published var cpuUsage: Double = 0
     @Published var memoryUsed: UInt64 = 0
     @Published var memoryTotal: UInt64 = ProcessInfo.processInfo.physicalMemory
+    @Published var memorySample: SystemMemorySample?
+    @Published var processSampledAt: Date?
     @Published var netDownRate: Double = 0
     @Published var netUpRate: Double = 0
     @Published var processes: [ProcessItem] = []
@@ -126,6 +129,7 @@ final class SystemStatsModule: Module, ObservableObject {
         var load = host_cpu_load_info()
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size)
         let host = mach_host_self()
+        defer { mach_port_deallocate(mach_task_self_, host) }
         let kr = withUnsafeMutablePointer(to: &load) { ptr in
             ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { p in
                 host_statistics(host, HOST_CPU_LOAD_INFO, p, &count)
@@ -151,19 +155,8 @@ final class SystemStatsModule: Module, ObservableObject {
     }
 
     private func updateMemory() {
-        let host = mach_host_self()
-        var stats = vm_statistics64()
-        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
-        let kr = withUnsafeMutablePointer(to: &stats) { ptr in
-            ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { p in
-                host_statistics64(host, HOST_VM_INFO64, p, &count)
-            }
-        }
-        guard kr == KERN_SUCCESS else { return }
-        let page = UInt64(getpagesize())
-        let usedPages = UInt64(stats.active_count) + UInt64(stats.wire_count) + UInt64(stats.compressor_page_count)
-        memoryUsed = usedPages * page
-        if memoryUsed > memoryTotal { memoryUsed = memoryTotal }
+        guard let sample = SystemMemorySample.read() else { return }
+        memorySample = sample; memoryUsed = sample.used; memoryTotal = sample.total
     }
 
     private func updateNetwork() {
@@ -214,9 +207,10 @@ final class SystemStatsModule: Module, ObservableObject {
                 }
                 return item
             }
-            self.processes = Array(items.sorted { $0.residentBytes > $1.residentBytes }.prefix(10))
+            self.processes = Array(items.sorted { ($0.footprintBytes ?? 0) > ($1.footprintBytes ?? 0) }.prefix(10))
             self.topCPU = previous == nil ? [] : Array(items.sorted { $0.cpuPercent > $1.cpuPercent }.prefix(10))
             self.previousProcessSample = sample
+            self.processSampledAt = Date()
             self.processTask = nil; self.processWorker = nil
         }
     }
@@ -234,8 +228,18 @@ struct SystemStatsView: View {
                 MiniStat(title: "Down", value: formatRate(module.netDownRate))
                 MiniStat(title: "Up", value: formatRate(module.netUpRate))
             }
-            Text("RAM \(formatBytes(module.memoryUsed)) / \(formatBytes(module.memoryTotal))")
+            Text("RAM used (estimate) \(formatBytes(module.memoryUsed)) / \(formatBytes(module.memoryTotal))")
                 .font(.caption).foregroundStyle(.secondary)
+            if let memory = module.memorySample {
+                FlowLayout {
+                    Text("Apps \(formatBytes(memory.app))")
+                    Text("Wired \(formatBytes(memory.wired))")
+                    Text("Compressed \(formatBytes(memory.compressed))")
+                    Text("Other/system \(formatBytes(memory.other))")
+                    Text("Cached \(formatBytes(memory.cached))")
+                    Text("Free \(formatBytes(memory.free))")
+                }.font(.caption2).foregroundStyle(.secondary)
+            }
 
             DisclosureGroup("Trends and Mac Toolbox overhead") {
                 VStack(alignment: .leading, spacing: 8) {
@@ -272,7 +276,7 @@ struct SystemStatsView: View {
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.tertiary)
                     Spacer()
-                    Text(module.sortMode == .memory ? "Memory" : "% CPU")
+                    Text(module.sortMode == .memory ? "Footprint" : "% CPU")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.tertiary)
                         .padding(.trailing, 52)
@@ -280,12 +284,13 @@ struct SystemStatsView: View {
                 VStack(spacing: 6) {
                     ForEach(module.currentProcesses) { item in
                         HStack(spacing: 10) {
-                            Text(item.name)
-                                .font(.system(size: 12))
-                                .fixedSize(horizontal: false, vertical: true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.name).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+                                Text("PID \(item.pid)").font(.caption2).foregroundStyle(.tertiary)
+                            }
                             Spacer(minLength: 8)
                             Text(module.sortMode == .memory
-                                 ? formatBytes(item.residentBytes)
+                                 ? item.footprintBytes.map(formatBytes) ?? "Unavailable"
                                  : String(format: "%.1f%%", item.cpuPercent))
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(.secondary)
@@ -302,6 +307,8 @@ struct SystemStatsView: View {
                     }
                 }
             }
+            Text("Process memory uses physical footprint, as in Activity Monitor. RSS is available in Details. Only accessible processes are listed; samples refresh every \(Int(max(2, module.samplingSeconds))) seconds.")
+                .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if !module.lastError.isEmpty {
                 Text(module.lastError).font(.caption).foregroundStyle(.red)
             }

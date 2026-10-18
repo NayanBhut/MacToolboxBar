@@ -74,10 +74,13 @@ final class ToolDetailsModel: ObservableObject {
         case let m as InspectionModule:
             add("Latest inspection", m.report?.text ?? "No inspection yet. Choose any required input, then use Inspect in this tool.")
         case let m as SystemStatsModule:
-            add("Current system sample", "CPU: \(String(format: "%.1f%%", m.cpuUsage))\nRAM used (active + wired + compressor): \(bytes(m.memoryUsed)) / \(bytes(m.memoryTotal))\nDownload: \(bytes(UInt64(max(0, m.netDownRate))))/s\nUpload: \(bytes(UInt64(max(0, m.netUpRate))))/s\n\nRAM here is a VM-page estimate; consult pressure and swap below. Interface totals can include VPN / virtual traffic.")
-            add("Top resident memory processes", listed(m.processes.map { "PID \($0.pid) · \($0.name) · \(bytes($0.residentBytes)) RSS" }))
+            add("Current system sample", "CPU: \(String(format: "%.1f%%", m.cpuUsage))\nRAM used (physical minus free and cached): \(bytes(m.memoryUsed)) / \(bytes(m.memoryTotal))\nDownload: \(bytes(UInt64(max(0, m.netDownRate))))/s\nUpload: \(bytes(UInt64(max(0, m.netUpRate))))/s\n\nPublic VM counters are sampled separately; small differences from Activity Monitor are possible. Other/system is the unclassified residual, not additional app memory. Interface totals can include VPN / virtual traffic.")
+            if let sample = m.memorySample {
+                add("RAM breakdown", "Apps: \(bytes(sample.app))\nWired: \(bytes(sample.wired))\nCompressed: \(bytes(sample.compressed))\nOther/system: \(bytes(sample.other))\nCached: \(bytes(sample.cached))\nFree: \(bytes(sample.free))\nSampled: \(sample.date.formatted())")
+            }
+            add("Top physical footprint processes", listed(m.processes.map { "PID \($0.pid) · \($0.name) · footprint \($0.footprintBytes.map(bytes) ?? "Unavailable") · RSS \(bytes($0.residentBytes))" }))
             add("Top CPU processes", listed(m.topCPU.map { "PID \($0.pid) · \($0.name) · \(String(format: "%.1f%%", $0.cpuPercent)) CPU · \(bytes($0.residentBytes)) RSS" }))
-            add("How to read process usage", "RSS includes resident shared pages and differs from Activity Monitor's memory footprint. Summed RSS may count shared pages more than once. CPU is sampled from per-process counter changes; the first interval is not ranked. 100% represents one logical CPU and multithreaded processes can exceed it.")
+            add("How to read process usage", "The Memory ranking uses physical footprint from proc_pid_rusage, the memory metric used by Activity Monitor. RSS is shown separately here; it includes shared resident pages and should not be summed as total used RAM. Missing footprints remain unavailable. CPU is sampled from per-process counter changes; the first interval is not ranked. 100% represents one logical CPU and multithreaded processes can exceed it.\nProcess sample: \(m.processSampledAt?.formatted() ?? "Not sampled")")
         case let m as DisplayModule:
             add("Connected displays", listed(m.displays.map { "\($0.name)\n\($0.details)" }))
             add("Display control scope", m.info + "\n" + m.status)
@@ -185,7 +188,7 @@ final class ToolDetailsModel: ObservableObject {
                 let offset = zone.secondsFromGMT()
                 return "\(id) · \(zone.abbreviation() ?? "") · UTC\(offset >= 0 ? "+" : "−")\(abs(offset) / 3600):\(String(format: "%02d", abs(offset) % 3600 / 60)) · DST \(zone.isDaylightSavingTime() ? "active" : "inactive")\nNext transition: \(zone.nextDaylightSavingTimeTransition?.formatted() ?? "None known")"
             }))
-        case let m as PomodoroModule: add("Session statistics", "Timer: \(m.running ? "Running" : "Paused")\nRemaining: \(m.secondsLeft / 60)m \(m.secondsLeft % 60)s\nTask count: \(m.tasks.count)")
+        case let m as PomodoroModule: add("Session statistics", "Timer: \(m.running ? "Running" : "Paused")\nConfigured duration: \(m.configuredSeconds) seconds\nRemaining: \(m.secondsLeft / 60)m \(m.secondsLeft % 60)s\nTask count: \(m.tasks.count)\n\nRemaining time uses ContinuousClock, includes sleep and catches up after delayed callbacks. Only the selected duration is persisted; active sessions are in memory.")
         case let m as KeepAwakeModule: add("Keep awake state", "\(m.isAwake ? "Enabled" : "Disabled")\n\(m.status)\nSystem sleep assertions below show the requesting process and assertion type.")
         case let m as QuickTogglesModule: add("Toggle snapshot", "Dark mode: \(m.darkMode ? "On" : "Off")\nKeep awake: \(m.keepingAwake ? "On" : "Off")")
         case let m as FocusModule: add("Focus sample", "Do Not Disturb: \(m.dnd)\nCamera: \(m.camera)\n\(m.status)\nThese checks are heuristic; they are not a complete privacy audit.")

@@ -10,30 +10,78 @@ final class PomodoroModule: Module, ObservableObject {
     let defaultPresets: Set<Preset> = [.general, .power]
     var menuBarTitle: String { "" }
 
-    @Published var secondsLeft: Int = 25*60
-    @Published var running = false
+    @Published private(set) var secondsLeft: Int
+    @Published private(set) var running = false
+    @Published var durationMinutes: String
+    @Published var durationSeconds: String
+    @Published private(set) var durationStatus = "Set your duration, then Start. Set Duration resets the timer."
+    private(set) var configuredSeconds: Int
+    private let defaults: UserDefaults
+    private var countdown: PomodoroCountdown
     @Published var tasks: [String] = ["Sample task"]
     @Published var newTask: String = ""
     private var timer: Timer?
 
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let stored = defaults.object(forKey: "pomodoro.durationSeconds") as? Int ?? 1500
+        let seconds = (1...86400).contains(stored) ? stored : 1500
+        configuredSeconds = seconds; secondsLeft = seconds
+        durationMinutes = String(seconds / 60); durationSeconds = String(seconds % 60)
+        countdown = PomodoroCountdown(seconds: seconds)
+    }
+
     var view: AnyView { AnyView(PomodoroView(module: self)) }
     func commands() -> [Command] { [] }
     func start() {}
-    func stop() { timer?.invalidate(); timer = nil }
+    func stop() { pause() }
+
+    func setDuration() {
+        guard let minutes = Int(durationMinutes.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let seconds = Int(durationSeconds.trimmingCharacters(in: .whitespacesAndNewlines)),
+              (0...1440).contains(minutes), (0...59).contains(seconds),
+              (1...86400).contains(minutes * 60 + seconds) else {
+            durationStatus = "Enter a duration from 1 second to 24 hours, with seconds between 0 and 59."
+            return
+        }
+        configuredSeconds = minutes * 60 + seconds
+        defaults.set(configuredSeconds, forKey: "pomodoro.durationSeconds")
+        reset()
+        durationStatus = "Duration set to \(minutes)m \(seconds)s. Ready to start."
+    }
 
     func startTimer() {
         guard !running else { return }
+        if countdown.secondsLeft() == 0 { countdown.reset(seconds: configuredSeconds) }
+        countdown.resume(); secondsLeft = countdown.secondsLeft()
         running = true
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self else { return }
-                if self.secondsLeft > 0 { self.secondsLeft -= 1 }
-                else { self.timer?.invalidate(); self.running = false }
-            }
+        durationStatus = "Running. +5 min extends this session."
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshCountdown() }
+        }
+        timer.tolerance = 0.02
+        self.timer = timer; RunLoop.main.add(timer, forMode: .common)
+    }
+    func refreshCountdown() {
+        let left = countdown.secondsLeft()
+        if secondsLeft != left { secondsLeft = left }
+        if left == 0 && running {
+            pause(); durationStatus = "Session complete."
         }
     }
-    func pause() { timer?.invalidate(); timer = nil; running = false }
-    func reset() { pause(); secondsLeft = 25*60 }
+    func pause() {
+        if running { durationStatus = "Paused." }
+        countdown.pause(); secondsLeft = countdown.secondsLeft()
+        timer?.invalidate(); timer = nil; running = false
+    }
+    func reset() {
+        pause(); countdown.reset(seconds: configuredSeconds); secondsLeft = configuredSeconds
+        durationStatus = "Reset to your selected duration."
+    }
+    func addFiveMinutes() {
+        countdown.add(seconds: 300); secondsLeft = countdown.secondsLeft()
+        durationStatus = running ? "Session extended (up to 24 hours). Running." : "Session extended (up to 24 hours). Ready to start."
+    }
     func addTask() {
         guard !newTask.isEmpty else { return }
         tasks.append(newTask)
@@ -46,12 +94,25 @@ struct PomodoroView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(time(module.secondsLeft)).font(.title2).monospacedDigit()
-            HStack {
-                Button("Start") { module.startTimer() }
-                Button("Pause") { module.pause() }
+            FlowLayout {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Minutes").font(.caption2)
+                    TextField("Minutes", text: $module.durationMinutes).frame(width: 64)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Seconds").font(.caption2)
+                    TextField("Seconds", text: $module.durationSeconds).frame(width: 64)
+                }
+                Button("Set Duration") { module.setDuration() }
+            }.textFieldStyle(.roundedBorder)
+            FlowLayout {
+                Button(module.running ? "Running" : "Start") { module.startTimer() }.disabled(module.running)
+                Button("Pause") { module.pause() }.disabled(!module.running)
                 Button("Reset") { module.reset() }
+                Button("+5 min") { module.addFiveMinutes() }
             }
             .buttonStyle(.bordered)
+            Text(module.durationStatus).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             Text("Tasks").font(.subheadline).bold()
             ForEach(module.tasks, id: \.self) { Text("• \($0)") }
