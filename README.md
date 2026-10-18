@@ -1,6 +1,6 @@
 # Mac Toolbox
 
-A native SwiftUI menu bar toolbox for macOS 13 and later. The current catalog contains 61 entries, including diagnostics, utilities and explicitly named system-setting shortcuts.
+A native SwiftUI menu bar toolbox for macOS 13 and later. The current catalog contains 66 entries, including diagnostics, utilities and explicitly named system-setting shortcuts.
 
 ## Run and verify
 
@@ -41,6 +41,23 @@ Ad-hoc builds can require refreshing macOS privacy grants after their executable
 3. **JavaScript heap:** optional connection to an already configured loopback debugging session. Heap excludes other native/GPU/browser allocations and may be shared within an isolate. The app does not restart or reconfigure the browser.
 
 Safari has no supported equivalent for the browser-displayed tab reading in this implementation. Missing measurements stay unavailable; browser totals are never divided by tab count.
+
+## Windows and Linux inspirations
+
+These are native implementations of selected ideas, not ports or bundled copies of the original projects. They run only when invoked; no additional background service or third-party utility is installed.
+
+| Mac Toolbox tool | Inspiration | Current scope |
+| --- | --- | --- |
+| File Use Inspector (Dev) | [PowerToys File Locksmith](https://learn.microsoft.com/en-us/windows/powertoys/file-locksmith) | Accessible open-file handles for a file or folder, using bounded lsof scans. Open handles do not prove an exclusive lock. No process termination. |
+| Bulk Rename (Tools) | [PowerRename](https://learn.microsoft.com/en-us/windows/powertoys/powerrename) | Up to 100 regular files: literal replacement, prefix, suffix, numbering and final-extension preservation. Preview, collision checks, exclusive rename and session undo. No case-only or recursive folder renaming. |
+| File Checksum Verifier (Tools) | [GtkHash](https://github.com/gtkhash/gtkhash) | Stream SHA-256, SHA-512 and legacy MD5; verify an expected bare hexadecimal digest. Cancels and rejects files that change during hashing. Two-minute limit. |
+| File Compare (Dev) | [Meld](https://meldmerge.org/) | Read-only unified diff with optional whitespace ignoring and binary-difference notices. Up to 8 MiB per file, 8 seconds and 256 KiB output. No editing or merging. |
+| Storage Explorer (System) | [ncdu](https://dev.yorhel.nl/ncdu) | Cached, navigable size-sorted folder tree. Allocated / logical bytes, hard-link deduplication, hidden files, explicit partial results. One volume, up to 50,000 entries / 20 seconds. Does not follow symlinks or delete data. |
+| Text Workbench (Tools) | [PowerToys Advanced Paste](https://learn.microsoft.com/en-us/windows/powertoys/advanced-paste) | Replaces Clipboard Handoff. Trim, sort and deduplicate lines, format JSON, lines to JSON, CSV to JSON and JSON to CSV. Offline, explicit input/output previews, confidential copy marker on by default. No AI or automatic paste. |
+
+Bulk rename never falls back to an overwriting rename. If a batch fails after some names changed, it attempts to roll those names back and retains undo records for any remaining changes. Undo refuses changed sources and occupied original paths. Review all filenames before applying a preview.
+
+CSV imports need unique nonempty headers and consistent column counts. Values import as strings. CSV export quotes cells and prefixes formula-like content with an apostrophe for spreadsheet safety; that prefix changes the exported text deliberately. Text input is limited to 1 MiB and output to 4 MiB. Text contents are excluded from the Details diagnostic report.
 
 ## Local data and permissions
 

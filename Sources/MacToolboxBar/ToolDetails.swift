@@ -60,6 +60,14 @@ final class ToolDetailsModel: ObservableObject {
         func add(_ title: String, _ text: String) { sections.append(DetailSection(title: title, text: text)) }
         add("About these readings", "\(moduleInfo[module.id] ?? module.info)\n\nCard values reflect the tool's current stored readings. Refresh the original tool to update those readings. System probes are collected when this panel opens or refreshes; their sources and failures are shown alongside the data.")
         switch module {
+        case let m as FileCompareModule:
+            add("Comparison status", "\(m.job.result?.summary ?? m.job.status)\nLeft: \(m.left)\nRight: \(m.right)\nCompared text is omitted from this diagnostic view.")
+        case let m as TextWorkbenchModule:
+            add("Transformation metadata", "Operation: \(m.operation.rawValue)\nInput bytes: \(m.input.utf8.count)\nOutput bytes: \(m.job.result?.utf8.count ?? 0)\nConfidential output marker: \(m.privateOutput)\nText contents are omitted from this diagnostic view.")
+        case let m as BulkRenameModule:
+            add("Rename state", "Selected files: \(m.paths.count)\nUndo records: \(m.undoChanges.count)\n\(m.operationStatus)\nNo rename is performed from Details.")
+        case let m as StorageExplorerModule:
+            add("Storage scan", "\(m.job.result?.scanned ?? 0) entries scanned\nRoot: \(m.job.result?.root ?? "No scan")\n\(m.job.result?.notices.joined(separator: "\n") ?? m.job.status)")
         case let m as InspectionModule:
             add("Latest inspection", m.report?.text ?? "No inspection yet. Choose any required input, then use Inspect in this tool.")
         case let m as SystemStatsModule:
@@ -206,7 +214,7 @@ final class ToolDetailsModel: ObservableObject {
         case "plugins":
             let shortcuts = AppState.shared.allCommands
             add("Registered commands", listed(shortcuts.map(\.title)) + "\nThere is currently no dynamic plugin registry in this app.")
-        case "ai.quickactions", "launcher":
+        case "launcher":
             add("Running applications", listed(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.map { "\($0.localizedName ?? "App") · PID \($0.processIdentifier) · \($0.bundleIdentifier ?? "No bundle ID")" }.sorted()))
         case "automation":
             let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Services")

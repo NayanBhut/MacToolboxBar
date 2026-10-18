@@ -64,7 +64,7 @@ let moduleInfo: [String: String] = [
     "startup.largefiles": "Inspect launch-agent and daemon files, executable paths, hashes and signing metadata. Reports can be compared over time.",
     "menu.hider": "Opens menu bar settings so you can tidy up icons.",
     "automation": "Opens Automator to build or run automations.",
-    "ai.quickactions": "Checks your clipboard and hands the text to your AI tool.",
+    "ai.quickactions": "Offline text cleanup and CSV / JSON transforms. Input and output stay in memory; copied results can be marked confidential.",
     "version.switcher": "Shows which Node, Python and Java versions are active.",
     "ssh.shortcuts": "Opens ~/.ssh/config so you can manage host shortcuts.",
     "plugins": "Reveals the Mac Toolbox app folder in Finder."

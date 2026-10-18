@@ -54,7 +54,7 @@ let compactModuleIDs: Set<String> = [
     "context.profiles", "window.manager", "system.privileged", "system.power", "system.focus", "battery.power",
     "menu.hider",
     // Network
-    "network.ping", "automation", "ai.quickactions", "version.switcher", "ssh.shortcuts", "plugins",
+    "network.ping", "automation", "version.switcher", "ssh.shortcuts", "plugins",
     // Cleanup
     "cleaner", "system.trash",
     // Tools
