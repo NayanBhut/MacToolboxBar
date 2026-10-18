@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
     var popover: NSPopover?
     var mainWindow: NSWindow?
-    private var titleTimer: Timer?
+    private let titleClock = WallClockTicker()
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -27,10 +27,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.target = self
         statusItem = item
 
-        updateMenuBarTitle()
-        titleTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.updateMenuBarTitle() }
+        titleClock.start { [weak self] _ in self?.updateMenuBarTitle() }
+        for name in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange, NSLocale.currentLocaleDidChangeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(resyncTitleClock), name: name, object: nil)
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(resyncTitleClock), name: UserDefaults.didChangeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(resyncTitleClock), name: NSWorkspace.didWakeNotification, object: nil)
 
         let p = NSPopover()
         p.contentSize = NSSize(width: 520, height: 760)
@@ -58,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var openingPopover = false
 
     @MainActor func applicationDidBecomeActive(_ notification: Notification) {
+        titleClock.resynchronize()
         // Clicking the status item activates the app to show the popover — that must
         // not also respawn the main window (which would steal focus and leak the old one).
         if !openingPopover, mainWindow?.isVisible != true {
@@ -91,11 +94,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .both:
             parts = state.enabledModules.map { $0.menuBarTitle }.filter { !$0.isEmpty }
         }
-        statusItem?.button?.title = parts.isEmpty ? "🧰" : parts.joined(separator: "  ")
+        let title = parts.isEmpty ? "🧰" : parts.joined(separator: "  ")
+        if statusItem?.button?.title != title { statusItem?.button?.title = title }
+    }
+
+    @objc private func resyncTitleClock(_ notification: Notification) {
+        MenuBarClockModule.invalidateFormatters()
+        titleClock.resynchronize()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-    func applicationWillTerminate(_ notification: Notification) { AppState.shared.stopAll() }
+    func applicationWillTerminate(_ notification: Notification) {
+        titleClock.stop()
+        NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        AppState.shared.stopAll()
+    }
 
     @objc func togglePopover() {
         guard let button = statusItem?.button, let popover else { return }

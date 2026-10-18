@@ -105,26 +105,34 @@ final class MenuBarClockModule: Module, ObservableObject {
     ]
 
     @Published var formatIndex: Int {
-        didSet { UserDefaults.standard.set(formatIndex, forKey: "clockFormatIndex") }
+        didSet { defaults.set(formatIndex, forKey: "clockFormatIndex") }
     }
+    private let defaults: UserDefaults
 
     private static var formatterCache: [String: DateFormatter] = [:]
+    static func invalidateFormatters() { formatterCache = [:] }
 
     var menuBarTitle: String {
-        let pattern = Self.formats[min(formatIndex, Self.formats.count - 1)].pattern
+        text(at: Date())
+    }
+    func text(at date: Date) -> String {
+        let pattern = Self.formats[max(0, min(formatIndex, Self.formats.count - 1))].pattern
         let formatter: DateFormatter
         if let cached = Self.formatterCache[pattern] {
             formatter = cached
         } else {
             formatter = DateFormatter()
+            formatter.timeZone = .autoupdatingCurrent
+            formatter.locale = .autoupdatingCurrent
             formatter.dateFormat = pattern
             Self.formatterCache[pattern] = formatter
         }
-        return formatter.string(from: Date())
+        return formatter.string(from: date)
     }
 
-    init() {
-        formatIndex = UserDefaults.standard.integer(forKey: "clockFormatIndex")
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        formatIndex = defaults.integer(forKey: "clockFormatIndex")
     }
 
     var view: AnyView { AnyView(MenuBarClockView(module: self)) }
@@ -148,10 +156,10 @@ struct MenuBarClockView: View {
             }
             .pickerStyle(.menu)
             .frame(maxWidth: .infinity, alignment: .leading)
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
+            TimelineView(.periodic(from: ClockBoundary.next(after: Date()), by: 1)) { context in
                 HStack {
                     Text("Preview:").font(.system(size: 11)).foregroundStyle(.secondary)
-                    Text(module.menuBarTitle)
+                    Text(module.text(at: context.date))
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                 }
             }
