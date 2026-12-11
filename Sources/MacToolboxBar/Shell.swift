@@ -20,9 +20,14 @@ enum ShellRunner {
 
     /// Runs `command` on a background queue and delivers the output on the main queue.
     static func run(_ command: String, then: @escaping (String) -> Void) {
+        // Callers pass main-actor-isolated closures; the hop through the global
+        // queue is safe because delivery happens on the main queue. Marking the
+        // capture explicitly opted-out keeps newer Swift (6.3+) from treating
+        // the cross-queue capture as a data-race error.
+        nonisolated(unsafe) let completion = then
         DispatchQueue.global(qos: .userInitiated).async {
             let text = output(command)
-            DispatchQueue.main.async { then(text) }
+            DispatchQueue.main.async { completion(text) }
         }
     }
 
