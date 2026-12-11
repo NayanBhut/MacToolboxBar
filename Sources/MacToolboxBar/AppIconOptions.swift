@@ -21,6 +21,11 @@ final class AppIconOptions: ObservableObject {
     private let writeDockIcon: (NSImage?) -> Void
     private let setDockVisibility: (Bool) -> Void
     private var lastDockKey: String?
+    /// Preview artwork per style. `preview(_:)` is called from view bodies
+    /// (header logo on every PanelView render), and each uncached call
+    /// allocates a fresh 1024×1024 NSImage whose drawing handler SwiftUI
+    /// then re-rasterizes at display size — pure main-thread cost per click.
+    private var previewCache: [ToolboxIconStyle: NSImage] = [:]
 
     init(defaults: UserDefaults = .standard, bundle: Bundle = .main,
          writeFinderIcon: @escaping (NSImage?, URL) -> Bool = { NSWorkspace.shared.setIcon($0, forFile: $1.path, options: []) },
@@ -37,7 +42,10 @@ final class AppIconOptions: ObservableObject {
         refreshDock(at: Date(), force: true)
     }
     func preview(_ style: ToolboxIconStyle) -> NSImage? {
-        style == .original ? (originalImage ?? ToolboxIconArtwork.image(.original)) : ToolboxIconArtwork.image(style)
+        if let cached = previewCache[style] { return cached }
+        let image = style == .original ? (originalImage ?? ToolboxIconArtwork.image(.original)) : ToolboxIconArtwork.image(style)
+        previewCache[style] = image
+        return image
     }
     /// Finder custom icons are written only on Apply, never once per second.
     func apply(_ choice: ToolboxIconStyle) {

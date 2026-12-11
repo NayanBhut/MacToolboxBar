@@ -36,6 +36,10 @@ protocol Module: AnyObject {
     func commands() -> [Command]
     func start()
     func stop()
+    /// Must be a protocol requirement — members only provided by the extension
+    /// dispatch statically through existentials and would ignore class overrides.
+    var autoRefreshInterval: TimeInterval? { get }
+    func autoRefreshTick()
 }
 
 
@@ -44,6 +48,14 @@ extension Module {
 
     /// Compact modules render as half-width cards in a 2-column row.
     var prefersHalfWidth: Bool { compactModuleIDs.contains(id) }
+
+    /// While the panel is open, cards that declare an interval silently
+    /// re-check their data every N seconds (see AppDelegate heartbeat).
+    /// nil = static card, never polled.
+    var autoRefreshInterval: TimeInterval? { nil }
+
+    /// Called on that interval; re-run the card's normal refresh path here.
+    func autoRefreshTick() {}
 }
 
 /// Modules whose content works well at ~240pt wide sit two-per-row; the rest stay full-width.

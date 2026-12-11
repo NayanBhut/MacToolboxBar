@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import SwiftUI
+import UserNotifications
 
 @MainActor
 final class PomodoroModule: Module, ObservableObject {
@@ -8,7 +9,27 @@ final class PomodoroModule: Module, ObservableObject {
     let title = "Pomodoro & Tasks"
     let symbol = "timer"
     let defaultPresets: Set<Preset> = [.general, .power]
-    var menuBarTitle: String { "" }
+    /// Live countdown shown in the menu bar while a session runs (macOS has
+    /// no iOS Live Activities, so the menu bar is the live surface here).
+    /// Empty when idle/paused, so it never clutters the title otherwise.
+    var menuBarTitle: String {
+        guard running else { return "" }
+        let s = countdown.secondsLeft()
+        if s >= 3600 { return String(format: "🍅 %d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60) }
+        return String(format: "🍅 %02d:%02d", s / 60, s % 60)
+    }
+    /// Local notification when the session finishes. Persisted, defaults on.
+    @Published var notifyOnComplete: Bool {
+        didSet {
+            defaults.set(notifyOnComplete, forKey: "pomodoro.notifyOnComplete")
+            if notifyOnComplete {
+                if running { ensureNotificationAuthorization(); scheduleCompletionNotification() }
+            } else {
+                cancelCompletionNotification()
+            }
+        }
+    }
+    private static let completionNotificationID = "productivity.pomodoro.complete"
 
     @Published private(set) var secondsLeft: Int
     @Published private(set) var running = false
@@ -27,6 +48,7 @@ final class PomodoroModule: Module, ObservableObject {
         let stored = defaults.object(forKey: "pomodoro.durationSeconds") as? Int ?? 1500
         let seconds = (1...86400).contains(stored) ? stored : 1500
         configuredSeconds = seconds; secondsLeft = seconds
+        notifyOnComplete = defaults.object(forKey: "pomodoro.notifyOnComplete") as? Bool ?? true
         durationMinutes = String(seconds / 60); durationSeconds = String(seconds % 60)
         countdown = PomodoroCountdown(seconds: seconds)
     }
@@ -61,18 +83,24 @@ final class PomodoroModule: Module, ObservableObject {
         }
         timer.tolerance = 0.02
         self.timer = timer; RunLoop.main.add(timer, forMode: .common)
+        ensureNotificationAuthorization()
+        scheduleCompletionNotification()
     }
     func refreshCountdown() {
         let left = countdown.secondsLeft()
         if secondsLeft != left { secondsLeft = left }
         if left == 0 && running {
-            pause(); durationStatus = "Session complete."
+            // Don't cancel the pending notification here: this 0.2s tick can
+            // run a fraction before the scheduled trigger fires, and
+            // cancelling would swallow the very alert the user is waiting for.
+            pause(cancelNotification: false); durationStatus = "Session complete."
         }
     }
-    func pause() {
+    func pause(cancelNotification: Bool = true) {
         if running { durationStatus = "Paused." }
         countdown.pause(); secondsLeft = countdown.secondsLeft()
         timer?.invalidate(); timer = nil; running = false
+        if cancelNotification { cancelCompletionNotification() }
     }
     func reset() {
         pause(); countdown.reset(seconds: configuredSeconds); secondsLeft = configuredSeconds
@@ -81,6 +109,51 @@ final class PomodoroModule: Module, ObservableObject {
     func addFiveMinutes() {
         countdown.add(seconds: 300); secondsLeft = countdown.secondsLeft()
         durationStatus = running ? "Session extended (up to 24 hours). Running." : "Session extended (up to 24 hours). Ready to start."
+        if running { scheduleCompletionNotification() }
+    }
+
+    // MARK: - Completion notification
+
+    /// UNUserNotificationCenter only makes sense inside a real app bundle;
+    /// this guard keeps unit tests (no .app host) from touching it.
+    private var inAppBundle: Bool { Bundle.main.bundleURL.pathExtension == "app" }
+
+    private func ensureNotificationAuthorization() {
+        guard inAppBundle else { return }
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { [weak self] settings in
+            guard settings.authorizationStatus == .notDetermined else { return }
+            center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                guard !granted else { return }
+                Task { @MainActor [weak self] in
+                    guard let self, self.running else { return }
+                    self.durationStatus = "Running — notifications are off. Allow them in System Settings → Notifications to hear when your session ends."
+                }
+            }
+        }
+    }
+
+    /// Schedules (or replaces) the completion alert at the current deadline.
+    /// The system fires it even if the panel is closed or the app is busy.
+    private func scheduleCompletionNotification() {
+        guard inAppBundle, notifyOnComplete else { return }
+        let left = countdown.secondsLeft()
+        guard left > 0 else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.completionNotificationID])
+        let content = UNMutableNotificationContent()
+        content.title = "Pomodoro finished 🍅"
+        content.body = "Your \(configuredSeconds / 60)m \(configuredSeconds % 60)s session is complete. Take a break."
+        content.sound = .default
+        content.categoryIdentifier = "POMODORO_COMPLETE"
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(left), repeats: false)
+        let request = UNNotificationRequest(identifier: Self.completionNotificationID, content: content, trigger: trigger)
+        center.add(request) { _ in }
+    }
+
+    private func cancelCompletionNotification() {
+        guard inAppBundle else { return }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.completionNotificationID])
     }
     func addTask() {
         guard !newTask.isEmpty else { return }
@@ -112,6 +185,8 @@ struct PomodoroView: View {
                 Button("+5 min") { module.addFiveMinutes() }
             }
             .buttonStyle(.bordered)
+            Toggle("Notify when the session finishes", isOn: $module.notifyOnComplete)
+                .font(.caption)
             Text(module.durationStatus).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             Text("Tasks").font(.subheadline).bold()

@@ -24,6 +24,9 @@ final class PortProcessModule: Module, ObservableObject {
 
     var view: AnyView { AnyView(PortProcessView(module: self)) }
 
+    var autoRefreshInterval: TimeInterval? { 6 }
+    func autoRefreshTick() { refresh() }
+
     func commands() -> [Command] {
         entries.prefix(8).map { e in
             Command(title: "Kill \(e.command) on \(e.port)", keywords: ["port", "kill", "\(e.port)"]) { [weak self] in
@@ -35,13 +38,21 @@ final class PortProcessModule: Module, ObservableObject {
     func start() { refresh() }
     func stop() {}
 
+    /// Guards against overlapping scans: this refresh ticks every 6s when
+    /// auto-refresh is on, and a slow `lsof` used to stack up duplicates
+    /// whose completions all landed on the main thread at once.
+    private var refreshInFlight = false
+
     func refresh() {
+        guard !refreshInFlight else { return }
+        refreshInFlight = true
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let output = Self.runLsof()
             let memory = Self.memoryMap()
             let parsed = Self.parse(output, memory: memory)
             DispatchQueue.main.async {
                 self?.entries = parsed
+                self?.refreshInFlight = false
             }
         }
     }

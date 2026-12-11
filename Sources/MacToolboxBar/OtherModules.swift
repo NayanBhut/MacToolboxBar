@@ -123,6 +123,7 @@ final class CleanerModule: Module, ObservableObject {
     func stop() {}
 
     func purgeMemory() {
+        LongRunningTasks.shared.begin(id: "cleaner.purge", label: "Purging memory")
         status = "Requesting admin rights…"
         let p = Process()
         p.launchPath = "/usr/bin/osascript"
@@ -132,16 +133,21 @@ final class CleanerModule: Module, ObservableObject {
         p.standardError = pipe
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             do { try p.run(); p.waitUntilExit() } catch {
-                DispatchQueue.main.async { self?.status = "Failed: \(error.localizedDescription)" }
+                DispatchQueue.main.async {
+                    self?.status = "Failed: \(error.localizedDescription)"
+                    LongRunningTasks.shared.end(id: "cleaner.purge", notifyTitle: "Purge failed", notifyBody: error.localizedDescription)
+                }
                 return
             }
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
             let out = String(data: data, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             DispatchQueue.main.async {
-                self?.status = p.terminationStatus == 0
+                let ok = p.terminationStatus == 0
+                self?.status = ok
                     ? "Memory purged — inactive RAM reclaimed."
                     : (out.isEmpty ? "Purge cancelled or failed." : out)
+                LongRunningTasks.shared.end(id: "cleaner.purge", notifyTitle: ok ? "Memory purged" : "Purge didn't finish", notifyBody: ok ? "Inactive RAM reclaimed." : "Open the Cleaner card for details.")
             }
         }
     }
@@ -200,6 +206,7 @@ enum Modules {
             WindowManagerModule(),
             PrivilegedOpsModule(),
             DiskUsageModule(),
+            TopFoldersModule(),
             BatteryModule(),
             TrashModule(),
             SystemPowerModule(),
@@ -233,6 +240,7 @@ enum Modules {
             GenericModule(id: "menu.hider", title: "Menu Bar Settings", symbol: "eye.slash", presets: [.general, .power], details: "Open menu bar settings to tidy up icons."),
             GenericModule(id: "automation", title: "Automator Shortcut", symbol: "gearshape.2", presets: [.power, .developer], details: "Open Automator to build or run automations."),
             TextWorkbenchModule(),
+            AISessionsModule(),
             GenericModule(id: "version.switcher", title: "Active Runtime Versions", symbol: "arrow.triangle.swap", presets: [.developer], details: "Check which Node, Python and Java versions are active."),
             GenericModule(id: "ssh.shortcuts", title: "SSH & Hosts Shortcuts", symbol: "terminal", presets: [.developer], details: "Open your ~/.ssh/config to manage host shortcuts."),
             GenericModule(id: "plugins", title: "App Folder", symbol: "puzzlepiece", presets: [.power, .developer], details: "Reveal the Mac Toolbox app folder in Finder.")

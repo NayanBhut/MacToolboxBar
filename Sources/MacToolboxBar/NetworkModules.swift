@@ -22,7 +22,23 @@ final class NetworkInfoModule: Module, ObservableObject {
     func start() { refresh() }
     func stop() {}
 
-    func refresh() {
+    private var autoTickCount = 0
+    /// Shell jobs spawned by the current refresh (2–3). Without this guard a
+    /// slow probe (`system_profiler`, curl) overlapped the next auto-tick and
+    /// bursts of completions landed on the main thread during clicks.
+    private var refreshJobsInFlight = 0
+
+    var autoRefreshInterval: TimeInterval? { 30 }
+    func autoRefreshTick() {
+        // Public IP rarely changes and its curl takes a moment — check it on every
+        // 5th heartbeat tick only; Wi-Fi state and local IP refresh every time.
+        autoTickCount += 1
+        refresh(includePublicIP: autoTickCount % 5 == 1)
+    }
+
+    func refresh(includePublicIP: Bool = true) {
+        guard refreshJobsInFlight == 0 else { return }
+        refreshJobsInFlight = includePublicIP ? 3 : 2
         // `networksetup -getairportnetwork` was removed on recent macOS — detect the Wi-Fi
         // port via ifconfig status, then try getsummary → system_profiler for the SSID.
         ShellRunner.run("""
@@ -48,17 +64,24 @@ final class NetworkInfoModule: Module, ObservableObject {
                 if key == "wifi" { self.wifi = value.isEmpty ? "Not connected" : value }
                 if key == "ip" { self.localIP = value.isEmpty ? "—" : value }
             }
+            self.refreshJobsInFlight -= 1
         }
         // Fallback for non-Wi-Fi interfaces (Ethernet etc.)
         ShellRunner.run("ipconfig getifaddr en1 2>/dev/null; ipconfig getifaddr en0 2>/dev/null") { [weak self] out in
-            guard let self, self.localIP == "—" || self.localIP.isEmpty else { return }
+            guard let self else { return }
+            self.refreshJobsInFlight -= 1
+            guard self.localIP == "—" || self.localIP.isEmpty else { return }
             let ip = out.split(separator: "\n").map(String.init).first ?? ""
             if !ip.isEmpty { self.localIP = ip }
         }
-        ShellRunner.run("curl -s --max-time 8 https://api.ipify.org") { [weak self] out in
-            guard let self else { return }
-            let ip = out.trimmingCharacters(in: .whitespacesAndNewlines)
-            self.publicIP = ip.isEmpty ? "unavailable" : ip
+        if includePublicIP {
+            ShellRunner.run("curl -s --max-time 8 https://api.ipify.org") { [weak self] out in
+                guard let self else { return }
+                let ip = out.trimmingCharacters(in: .whitespacesAndNewlines)
+                self.publicIP = ip.isEmpty ? "unavailable" : ip
+                self.refreshJobsInFlight -= 1
+                self.refreshJobsInFlight -= 1
+            }
         }
     }
 
@@ -136,12 +159,14 @@ final class SpeedTestModule: Module, ObservableObject {
     func run() {
         guard !running else { return }
         running = true
+        LongRunningTasks.shared.begin(id: "network.speed", label: "Speed test running")
         status = "Running networkQuality… takes ~15 seconds."
         ShellRunner.run("/usr/bin/networkQuality -s 2>&1 | head -20") { [weak self] out in
             guard let self else { return }
             self.running = false
             self.output = out.trimmingCharacters(in: .whitespacesAndNewlines)
             self.status = self.output.isEmpty ? "No result — is networkQuality available on this macOS?" : ""
+            var notifyBody = "Speed test finished — see the card for details."
             if self.output.contains("Downlink capacity") {
                 let down = Self.parseMbps("Downlink capacity", in: self.output) ?? 0
                 let up = Self.parseMbps("Uplink capacity", in: self.output) ?? 0
@@ -149,8 +174,11 @@ final class SpeedTestModule: Module, ObservableObject {
                     let record = SpeedRecord(date: Date(), downMbps: down, upMbps: up)
                     SpeedTestStorage.save(record)
                     self.history = SpeedTestStorage.load()
+                    notifyBody = "Downlink \(down) Mbps · Uplink \(up) Mbps"
                 }
             }
+            if self.output.isEmpty { notifyBody = "The speed test produced no result." }
+            LongRunningTasks.shared.end(id: "network.speed", notifyTitle: "Speed test finished", notifyBody: notifyBody)
         }
     }
 

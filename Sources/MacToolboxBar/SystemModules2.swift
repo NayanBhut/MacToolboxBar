@@ -241,6 +241,7 @@ final class DeepCleanModule: Module, ObservableObject {
 
     func measure() {
         busy = true
+        LongRunningTasks.shared.begin(id: "deepclean.measure", label: "Measuring Deep Clean targets")
         status = "Measuring…"
         let cmd = """
         for pair in "derived|$HOME/Library/Developer/Xcode/DerivedData" "devicesupport|$HOME/Library/Developer/Xcode/iOS DeviceSupport" "mail|$HOME/Library/Containers/com.apple.mail/Data/Library/Mail Downloads" "backups|$HOME/Library/Application Support/MobileSync/Backup"; do k="${pair%%|*}"; p="${pair#*|}"; s=$(du -sk "$p" 2>/dev/null | cut -f1); echo "$k|${s:-0}"; done
@@ -256,6 +257,7 @@ final class DeepCleanModule: Module, ObservableObject {
             }
             self.busy = false
             self.status = ""
+            LongRunningTasks.shared.end(id: "deepclean.measure")
         }
     }
 
@@ -269,6 +271,7 @@ final class DeepCleanModule: Module, ObservableObject {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         busy = true
+        LongRunningTasks.shared.begin(id: "deepclean.clean", label: "Cleaning \(target.name)")
         let name = target.name
         switch target.kind {
         case .folderContents:
@@ -277,13 +280,16 @@ final class DeepCleanModule: Module, ObservableObject {
                 guard let self else { return }
                 self.busy = false
                 self.status = "Cleared \(name)."
+                LongRunningTasks.shared.end(id: "deepclean.clean", notifyTitle: "Deep Clean finished", notifyBody: "Cleared \(name).")
                 self.measure()
             }
         case .unavailableSimulators:
             ShellRunner.run("xcrun simctl delete unavailable 2>&1") { [weak self] out in
                 guard let self else { return }
+                let ok = !out.contains("error")
                 self.busy = false
-                self.status = out.contains("error") ? "simctl: \(out)" : "Unused simulators deleted."
+                self.status = ok ? "Unused simulators deleted." : "simctl: \(out)"
+                LongRunningTasks.shared.end(id: "deepclean.clean", notifyTitle: ok ? "Deep Clean finished" : "Deep Clean needs attention", notifyBody: ok ? "Unused simulators deleted." : "simctl reported an error — see the card.")
             }
         }
     }

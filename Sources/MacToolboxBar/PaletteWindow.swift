@@ -16,6 +16,8 @@ final class PaletteWindowController {
 
     func hide() { window?.orderOut(nil) }
 
+    var isVisible: Bool { window?.isVisible == true }
+
     private func create() {
         let view = CommandPaletteView().environmentObject(state)
         let hosting = NSHostingController(rootView: view)

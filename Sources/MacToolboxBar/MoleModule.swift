@@ -18,6 +18,7 @@ final class MoleCleanerModule: Module, ObservableObject {
     func stop() {}
 
     func dryRun() {
+        LongRunningTasks.shared.begin(id: "mole.dryrun", label: "Mole dry run")
         status = "Running Mole dry run..."
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let p = Process()
@@ -27,7 +28,10 @@ final class MoleCleanerModule: Module, ObservableObject {
             p.standardOutput = pipe
             p.standardError = pipe
             do { try p.run() } catch {
-                DispatchQueue.main.async { self?.status = "Error: \(error)" }
+                DispatchQueue.main.async {
+                    self?.status = "Error: \(error)"
+                    LongRunningTasks.shared.end(id: "mole.dryrun", notifyTitle: "Mole dry run failed", notifyBody: "\(error)")
+                }
                 return
             }
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
@@ -36,6 +40,7 @@ final class MoleCleanerModule: Module, ObservableObject {
             DispatchQueue.main.async {
                 self?.output = text.isEmpty ? "(no output)" : text
                 self?.status = "Dry run complete. Nothing was deleted."
+                LongRunningTasks.shared.end(id: "mole.dryrun", notifyTitle: "Mole dry run complete", notifyBody: "Nothing was deleted — review the output in the card.")
             }
         }
     }

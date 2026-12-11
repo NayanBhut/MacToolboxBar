@@ -13,6 +13,8 @@ final class AppState: ObservableObject {
     private var disabled: Set<String>
     @Published var commandQuery: String = ""
     @Published var showSettings: Bool = false
+    /// Custom card arrangement (ups/downs saved between launches).
+    @Published var cardOrder: [String]
 
     let allModules: [any Module]
     let statsModule: SystemStatsModule?
@@ -22,6 +24,7 @@ final class AppState: ObservableObject {
     private let favoritesKey = "favoriteModules"
     private let presetKey = "selectedPreset"
     private let onboardingKey = "onboardingDone"
+    private let cardOrderKey = "cardOrder"
     private let defaults: UserDefaults
     private var runningModuleIDs: Set<String> = []
 
@@ -50,6 +53,7 @@ final class AppState: ObservableObject {
         } else {
             self.favorites = []
         }
+        self.cardOrder = defaults.stringArray(forKey: cardOrderKey) ?? []
 
         if onboardingDone, let p = preset {
             for m in mods where m.defaultPresets.contains(p) && !disabled.contains(m.id) {
@@ -83,6 +87,32 @@ final class AppState: ObservableObject {
             favorites.insert(id)
         }
         defaults.set(Array(favorites), forKey: favoritesKey)
+    }
+
+    /// Applies the saved custom card ordering; ids absent from it keep their natural spot.
+    func orderedCards(_ mods: [any Module]) -> [any Module] {
+        guard !cardOrder.isEmpty else { return mods }
+        return mods.enumerated()
+            .sorted { a, b in
+                let ra = cardOrder.firstIndex(of: a.element.id) ?? Int.max
+                let rb = cardOrder.firstIndex(of: b.element.id) ?? Int.max
+                return ra == rb ? a.offset < b.offset : ra < rb
+            }
+            .map { $0.element }
+    }
+
+    /// Swaps a card with its neighbour (offset ±1) in the currently visible flow
+    /// and remembers the arrangement.
+    func moveCard(_ id: String, by offset: Int, visible: [any Module]) {
+        var ids = visible.map { $0.id }
+        guard let i = ids.firstIndex(of: id) else { return }
+        let j = max(ids.startIndex, min(ids.index(before: ids.endIndex), i + offset))
+        guard j != i else { return }
+        ids.swapAt(i, j)
+        var order = ids
+        order.append(contentsOf: cardOrder.filter { !ids.contains($0) })
+        cardOrder = order
+        defaults.set(order, forKey: cardOrderKey)
     }
 
     var enabledModules: [any Module] {

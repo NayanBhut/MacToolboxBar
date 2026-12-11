@@ -87,23 +87,27 @@ final class AppUninstallerModule: Module, ObservableObject {
         alert.addButton(withTitle: "Move to Trash"); alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         busy = true; operationInProgress = true
+        LongRunningTasks.shared.begin(id: "uninstall.trash", label: "Moving \(app.name) to Trash")
         previewTask = Task { [weak self] in
             let result = await Task.detached(priority: .utility) { UninstallPlan.trash(selection) }.value
             guard let self else { return }
             self.trashedItems = result.items
             self.status = "Moved \(result.items.count) item(s)." + (result.errors.isEmpty ? "" : "\n" + result.errors.joined(separator: "\n"))
+            LongRunningTasks.shared.end(id: "uninstall.trash", notifyTitle: result.errors.isEmpty ? "Moved to Trash" : "Some items couldn't be moved", notifyBody: result.errors.isEmpty ? "Moved \(result.items.count) item(s) for \(app.name)." : "Moved \(result.items.count) item(s) for \(app.name); \(result.errors.count) error(s) — see the card.")
             self.previewApp = nil; self.candidates = []; self.busy = false; self.operationInProgress = false; self.scan()
         }
     }
     func restoreLast() {
         guard !busy else { return }
         busy = true; operationInProgress = true
+        LongRunningTasks.shared.begin(id: "uninstall.restore", label: "Restoring from Trash")
         let items = trashedItems
         previewTask = Task { [weak self] in
             let result = await Task.detached(priority: .utility) { UninstallPlan.restore(items) }.value
             guard let self else { return }
             self.trashedItems = result.items
             self.status = result.errors.isEmpty ? "Restored the last operation." : result.errors.joined(separator: "\n")
+            LongRunningTasks.shared.end(id: "uninstall.restore", notifyTitle: result.errors.isEmpty ? "Restored from Trash" : "Restore needs attention", notifyBody: result.errors.isEmpty ? "The last uninstall was moved back." : "\(result.errors.count) item(s) could not be restored — see the card.")
             self.busy = false; self.operationInProgress = false; self.scan()
         }
     }

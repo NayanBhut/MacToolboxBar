@@ -33,6 +33,7 @@ let moduleInfo: [String: String] = [
     "window.manager": "Needs Accessibility permission. Pick Left, Right or Full to tile the front window.",
     "system.privileged": "Flush DNS clears the Mac's domain-name cache — use it when a site changed address or won't resolve. Purge Memory frees inactive RAM. Both ask for your admin password (macOS dialog).",
     "disk.usage": "Free space per volume plus your biggest home folders — Reveal opens them in Finder.",
+    "disk.topfolders": "Top 10 biggest subfolders of Home (or any folder you choose), rescanned automatically every hour. Standard home folders (Desktop, Documents, Downloads…) are skipped. Reveal opens it in Finder, Scan Inside drills deeper, and Move to Trash sends it to Trash — recoverable until you empty Trash.",
     "battery.power": "Charge, source, health and cycle count. Hit Refresh to re-read.",
     "system.trash": "How much the Trash holds. Empty Trash deletes its contents for good.",
     "system.power": "Lock the screen, sleep the display, or restart / shut down your Mac.",
@@ -65,6 +66,7 @@ let moduleInfo: [String: String] = [
     "menu.hider": "Opens menu bar settings so you can tidy up icons.",
     "automation": "Opens Automator to build or run automations.",
     "ai.quickactions": "Offline text cleanup and CSV / JSON transforms. Input and output stay in memory; copied results can be marked confidential.",
+    "ai.sessions": "Every AI coding session on this Mac — OpenCode, Codex, Claude Code, Continue — newest first, with a filter box. Finder reveals its storage, Copy Resume Cmd puts the reopen command in your clipboard, and Delete removes it (Trash for file sessions; permanent via the OpenCode CLI).",
     "version.switcher": "Shows which Node, Python and Java versions are active.",
     "ssh.shortcuts": "Opens ~/.ssh/config so you can manage host shortcuts.",
     "plugins": "Reveals the Mac Toolbox app folder in Finder."
@@ -93,6 +95,7 @@ let moduleCategory: [String: ModuleCategory] = [
     "timezones": .overview,
     // System
     "disk.usage": .system,
+    "disk.topfolders": .system,
     "battery.power": .system,
     "system.power": .system,
     "system.focus": .system,
@@ -126,6 +129,7 @@ let moduleCategory: [String: ModuleCategory] = [
     "productivity.pomodoro": .tools,
     "launcher": .tools,
     "ai.quickactions": .tools,
+    "ai.sessions": .tools,
     "automation": .tools,
     "tools.scratchpad": .tools,
     "tools.password": .tools,
@@ -204,6 +208,10 @@ struct ModuleCard<Content: View>: View {
     let info: String
     var isFavorite: Bool = false
     var onToggleFavorite: (() -> Void)? = nil
+    var onMoveEarlier: (() -> Void)? = nil
+    var onMoveLater: (() -> Void)? = nil
+    var isCollapsed: Bool = false
+    var onToggleCollapsed: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -225,6 +233,44 @@ struct ModuleCard<Content: View>: View {
                     .help(isFavorite ? "Remove from Overview favorites" : "Pin to Overview favorites")
                     .accessibilityLabel("\(isFavorite ? "Unfavorite" : "Favorite") \(title)")
                 }
+                if onMoveEarlier != nil || onMoveLater != nil {
+                    HStack(spacing: 1) {
+                        if let onMoveEarlier {
+                            Button(action: onMoveEarlier) {
+                                Image(systemName: "arrow.up")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(.secondary.opacity(0.8))
+                            }
+                            .buttonStyle(.plain)
+                            .fixedSize()
+                            .help("Move this card earlier")
+                            .accessibilityLabel("Move \(title) earlier")
+                        }
+                        if let onMoveLater {
+                            Button(action: onMoveLater) {
+                                Image(systemName: "arrow.down")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(.secondary.opacity(0.8))
+                            }
+                            .buttonStyle(.plain)
+                            .fixedSize()
+                            .help("Move this card later")
+                            .accessibilityLabel("Move \(title) later")
+                        }
+                    }
+                }
+                if let onToggleCollapsed {
+                    Button(action: onToggleCollapsed) {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary.opacity(0.8))
+                            .rotationEffect(.degrees(isCollapsed ? -90 : 0))
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .help(isCollapsed ? "Expand \(title)" : "Collapse \(title)")
+                    .accessibilityLabel("\(isCollapsed ? "Expand" : "Collapse") \(title)")
+                }
                 Button("Details") { showDetails = true }
                     .font(.system(size: 11))
                     .buttonStyle(.borderless)
@@ -232,13 +278,15 @@ struct ModuleCard<Content: View>: View {
                     .help("Detailed data for \(title)")
                     .accessibilityLabel("Detailed data for \(title)")
             }
-            if !info.isEmpty {
-                Text(info)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if !isCollapsed {
+                if !info.isEmpty {
+                    Text(info)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                content()
             }
-            content()
         }
         .sheet(isPresented: $showDetails) { ToolDetailsView(module: module) }
         .padding(12)
@@ -263,6 +311,24 @@ struct PanelView: View {
            let cat = ModuleCategory(rawValue: raw) { return cat }
         return .overview
     }()
+    /// Comma-joined module ids whose cards are collapsed (persisted via @AppStorage).
+    @AppStorage("collapsedCards") private var collapsedCardsRaw: String = ""
+
+    private var collapsedCardIDs: Set<String> {
+        // Empty stored value = fresh launch: every card starts collapsed.
+        // The first expand/collapse tap stores an explicit set which then
+        // persists for the rest of this session (cleared on next launch).
+        if collapsedCardsRaw.isEmpty {
+            return Set(state.enabledModules.map(\.id))
+        }
+        return Set(collapsedCardsRaw.split(separator: ",").map(String.init))
+    }
+
+    private func toggleCollapsed(_ id: String) {
+        var ids = collapsedCardIDs
+        if ids.contains(id) { ids.remove(id) } else { ids.insert(id) }
+        collapsedCardsRaw = ids.sorted().joined(separator: ",")
+    }
 
     var body: some View {
         Group {
@@ -320,11 +386,19 @@ struct PanelView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            headerButton("arrow.clockwise", help: "Refresh the cards on this screen") { refreshVisibleCards() }
             headerButton("gearshape.fill", help: "Settings") { state.showSettings.toggle() }
             headerButton("power", help: "Quit Mac Toolbox") { NSApplication.shared.terminate(nil) }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+    }
+
+    /// Manual refresh: re-checks the live cards (Disk, Ports, Network, Battery, Browser
+    /// Tabs…) on the section you're looking at — nothing refreshes on its own otherwise.
+    private func refreshVisibleCards() {
+        let cat = selectedCategory
+        (NSApp.delegate as? AppDelegate)?.autoRefreshTickAll(force: true, categoryFilter: { category(for: $0) == cat })
     }
 
     private func headerButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
@@ -380,7 +454,10 @@ struct PanelView: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .onChange(of: selectedCategory) { newValue in
-            state.commandQuery = ""
+            // @Published fires even when set to the same value, so only
+            // clear a non-empty query — an unconditional write forced a
+            // second full PanelView invalidation on every tab tap.
+            if !state.commandQuery.isEmpty { state.commandQuery = "" }
             UserDefaults.standard.set(newValue.rawValue, forKey: "panelCategory")
         }
     }
@@ -436,7 +513,7 @@ struct PanelView: View {
     }
 
     private var visibleModules: [any Module] {
-        let mods = state.enabledModules
+        let mods = state.orderedCards(state.enabledModules)
         guard queryTrimmed.isEmpty else {
             return mods.filter {
                 $0.title.localizedCaseInsensitiveContains(queryTrimmed)
@@ -453,10 +530,19 @@ struct PanelView: View {
 
     private var moduleList: some View {
         GeometryReader { geometry in
+            // Computed once per layout pass and reused below; the computed
+            // property re-sorts/filters on every access.
+            let mods = visibleModules
             ScrollViewReader { proxy in
               ScrollView(.vertical, showsIndicators: true) {
-                VStack(alignment: .leading, spacing: 10) {
-                    if visibleModules.isEmpty {
+                // LazyVStack, not VStack: an eager stack built and measured
+                // EVERY card in the category on popover open and on every
+                // tab switch, including cards far below the fold. Lazy
+                // builds only (near-)visible rows, which is what made
+                // opening the panel and switching tabs feel slow.
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    Color.clear.frame(height: 0).id("category-top")
+                    if mods.isEmpty {
                         VStack(spacing: 6) {
                             Image(systemName: "square.dashed")
                                 .font(.system(size: 20))
@@ -471,7 +557,7 @@ struct PanelView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 26)
                     }
-                    ForEach(ModuleCardLayout.rows(visibleModules, availableWidth: max(0, geometry.size.width - 28))) { row in
+                    ForEach(ModuleCardLayout.rows(mods, availableWidth: max(0, geometry.size.width - 28))) { row in
                         HStack(alignment: .top, spacing: 10) {
                             ForEach(0..<row.modules.count, id: \.self) { index in
                                 ModuleCard(
@@ -480,7 +566,19 @@ struct PanelView: View {
                                     symbol: row.modules[index].symbol,
                                     info: moduleInfo[row.modules[index].id] ?? row.modules[index].info,
                                     isFavorite: state.favorites.contains(row.modules[index].id),
-                                    onToggleFavorite: { state.toggleFavorite(row.modules[index].id) }
+                                    onToggleFavorite: { state.toggleFavorite(row.modules[index].id) },
+                                    onMoveEarlier: {
+                                        state.moveCard(row.modules[index].id, by: -1, visible: mods)
+                                    },
+                                    onMoveLater: {
+                                        state.moveCard(row.modules[index].id, by: +1, visible: mods)
+                                    },
+                                    isCollapsed: collapsedCardIDs.contains(row.modules[index].id),
+                                    onToggleCollapsed: {
+                                        withAnimation(.easeInOut(duration: 0.2)) {
+                                            toggleCollapsed(row.modules[index].id)
+                                        }
+                                    }
                                 ) {
                                     row.modules[index].view
                                 }
@@ -492,7 +590,6 @@ struct PanelView: View {
                         }
                     }
                 }
-                .id("category-top")
                 .frame(width: max(0, geometry.size.width - 28), alignment: .leading)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -708,6 +805,17 @@ struct SettingsView: View {
                     if !launchError.isEmpty {
                         Text(launchError).font(.system(size: 10.5)).foregroundStyle(.red)
                     }
+
+                    Toggle("Auto-refresh live cards while panel is open", isOn: Binding(
+                        get: { UserDefaults.standard.bool(forKey: "autoRefreshEnabled") },
+                        set: { UserDefaults.standard.set($0, forKey: "autoRefreshEnabled") }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .font(.system(size: 12))
+                    Text("Off: Disk, Ports, Network… update only via the ↻ button. On: they re-check every few seconds while the panel is open.")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
 
                     HStack(spacing: 8) {
                         Text("Menu bar shows")

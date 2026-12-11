@@ -79,6 +79,10 @@ final class BrowserTabsModule: Module, ObservableObject {
 
     var view: AnyView { AnyView(BrowserTabsView(module: self)) }
     func commands() -> [Command] { [Command(title: "Refresh browser memory", keywords: ["tabs", "ram", "browser"]) { [weak self] in self?.refresh() }] }
+
+    var autoRefreshInterval: TimeInterval? { 25 }
+    func autoRefreshTick() { refresh() }
+
     func start() {}
     func stop() { refreshTask?.cancel(); refreshTask = nil; refreshing = false }
     var browserMemoryMB: [String: Int] {

@@ -62,6 +62,9 @@ final class SystemStatsModule: Module, ObservableObject {
     private var previousProcessSample: ProcessResourceSample?
     private var processTask: Task<Void, Never>?
     private var processWorker: Task<ProcessResourceSample, Never>?
+    /// The full process sweep (proc_listpids over every pid) is far more
+    /// expensive than the CPU/MEM numbers; at a 1s UI tick it ran constantly.
+    private var lastProcessSampleAt: Date?
     private var processGeneration = 0
     private var prevCPUTicks: (user: UInt64, system: UInt64, idle: UInt64, nice: UInt64)?
     private var prevNetBytes: (down: UInt64, up: UInt64)?
@@ -85,16 +88,22 @@ final class SystemStatsModule: Module, ObservableObject {
     func start() {
         guard timer == nil else { return }
         update()
-        timer = Timer.scheduledTimer(withTimeInterval: max(2, samplingSeconds), repeats: true) { [weak self] _ in
+        // Registered in .common modes (not Timer.scheduledTimer's .default):
+        // .default timers pause during scrolling, menu tracking and text
+        // editing, which froze this card exactly while the user interacted.
+        let t = Timer(timeInterval: max(1, samplingSeconds), repeats: true) { [weak self] _ in
             Task { @MainActor in self?.update() }
         }
+        t.tolerance = 0.1
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
         processGeneration += 1; processTask?.cancel(); processWorker?.cancel()
-        processTask = nil; previousProcessSample = nil
+        processTask = nil; previousProcessSample = nil; lastProcessSampleAt = nil
         prevCPUTicks = nil; prevNetBytes = nil; prevNetTime = nil
     }
 
@@ -193,6 +202,13 @@ final class SystemStatsModule: Module, ObservableObject {
 
     private func sampleProcesses() {
         guard processTask == nil else { return }
+        // The process sweep (proc_listpids + per-pid info over every process)
+        // is the expensive part of a tick; at a 1s UI interval it ran
+        // back-to-back. The CPU/MEM numbers still update every tick; the
+        // process list refreshes at most every 4 seconds.
+        let now = Date()
+        if let lastProcessSampleAt, now.timeIntervalSince(lastProcessSampleAt) < 4 { return }
+        lastProcessSampleAt = now
         let generation = processGeneration
         let worker = Task.detached(priority: .utility) { ProcessResourceSample.read() }
         processWorker = worker
@@ -207,8 +223,13 @@ final class SystemStatsModule: Module, ObservableObject {
                 }
                 return item
             }
-            self.processes = Array(items.sorted { ($0.footprintBytes ?? 0) > ($1.footprintBytes ?? 0) }.prefix(10))
-            self.topCPU = previous == nil ? [] : Array(items.sorted { $0.cpuPercent > $1.cpuPercent }.prefix(10))
+            // @Published fires on every assignment, so skip unchanged lists
+            // instead of invalidating the card (and competing with clicks
+            // for the next main-thread transaction) on every sweep.
+            let newProcesses = Array(items.sorted { ($0.footprintBytes ?? 0) > ($1.footprintBytes ?? 0) }.prefix(10))
+            if newProcesses != self.processes { self.processes = newProcesses }
+            let newTopCPU = previous == nil ? [] : Array(items.sorted { $0.cpuPercent > $1.cpuPercent }.prefix(10))
+            if newTopCPU != self.topCPU { self.topCPU = newTopCPU }
             self.previousProcessSample = sample
             self.processSampledAt = Date()
             self.processTask = nil; self.processWorker = nil
@@ -256,7 +277,7 @@ struct SystemStatsView: View {
                         Text("CPU \(module.ownCPU.map { String(format: "%.2f%%", $0) } ?? "Sampling…") · interrupt wakeups \(module.ownWakeups.map { String(format: "%.1f/s", $0) } ?? "Sampling…")")
                     } else { Text("App resource readings unavailable.") }
                     Picker("Refresh interval", selection: $module.samplingSeconds) {
-                        Text("2 seconds").tag(2.0); Text("5 seconds").tag(5.0); Text("10 seconds").tag(10.0)
+                        Text("1 second").tag(1.0); Text("2 seconds").tag(2.0); Text("5 seconds").tag(5.0); Text("10 seconds").tag(10.0)
                     }
                     Text("CPU uses changes between samples; 100% is one core for processes. Interrupt wakeups are one kernel counter, not an energy score. History covers up to 15 minutes while enabled and stays in memory.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -307,7 +328,7 @@ struct SystemStatsView: View {
                     }
                 }
             }
-            Text("Process memory uses physical footprint, as in Activity Monitor. RSS is available in Details. Only accessible processes are listed; samples refresh every \(Int(max(2, module.samplingSeconds))) seconds.")
+            Text("Process memory uses physical footprint, as in Activity Monitor. RSS is available in Details. Only accessible processes are listed; samples refresh every \(Int(max(1, module.samplingSeconds))) seconds.")
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if !module.lastError.isEmpty {
                 Text(module.lastError).font(.caption).foregroundStyle(.red)

@@ -310,10 +310,13 @@ final class DockerModule: Module, ObservableObject {
     }
 
     func pruneImages() {
+        LongRunningTasks.shared.begin(id: "docker.prune", label: "Pruning Docker images")
         status = "Pruning unused images…"
         ShellRunner.run("docker image prune -f 2>&1") { [weak self] out in
             self?.output = out
             self?.status = ""
+            let reclaimed = out.split(separator: "\n").first(where: { $0.contains("reclaimed") }).map(String.init)
+            LongRunningTasks.shared.end(id: "docker.prune", notifyTitle: "Docker prune finished", notifyBody: reclaimed ?? "Unused Docker images pruned.")
         }
     }
 }

@@ -14,7 +14,7 @@ final class DiskExplainerModule: InspectionModule {
     init() {
         super.init(id: "system.diskexplainer", title: "Disk Space Explainer", symbol: "externaldrive.badge.questionmark",
                    info: "Explain free-space estimates, APFS shared capacity and snapshots. Optionally compare a folder's logical and allocated sizes. Never deletes snapshots or files.",
-                   pathPrompt: "Optional folder to measure. Leave empty to inspect the startup data volume without a recursive folder scan.", collect: DiskExplainerCollector.collect)
+                   pathPrompt: "Optional. Leave empty to explain the whole Mac's disk + snapshots. Pick a folder only if you want to see how much of that folder is real data vs APFS on-disk overhead.", collect: DiskExplainerCollector.collect)
     }
 }
 enum DiskExplainerCollector {
