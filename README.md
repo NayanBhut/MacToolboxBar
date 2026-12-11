@@ -4,7 +4,7 @@
 
 Everything runs locally on your Mac. No account, no server, no analytics.
 
-![platform](https://img.shields.io/badge/macOS-13%2B-blue) ![swift](https://img.shields.io/badge/Swift-6-orange) ![license](https://img.shields.io/badge/license-not%20specified-lightgrey)
+![platform](https://img.shields.io/badge/macOS-13%2B-blue) ![swift](https://img.shields.io/badge/Swift-6-orange) ![license](https://img.shields.io/badge/license-not%20specified-lightgrey) [![Build and Test](https://github.com/NayanBhut/MacToolboxBar/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/NayanBhut/MacToolboxBar/actions/workflows/build-and-test.yml)
 
 ## ✨ Features
 
