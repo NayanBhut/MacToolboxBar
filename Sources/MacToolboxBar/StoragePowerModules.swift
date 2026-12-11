@@ -385,6 +385,19 @@ final class TopFoldersModule: Module, ObservableObject {
 
 struct TopFoldersView: View {
     @ObservedObject var module: TopFoldersModule
+    @AppStorage("disk.topfolders.onlyBig") private var onlyBig = false
+
+    /// "Big" = at least 1 GB on disk; "HUGE" badge from 10 GB up.
+    private let bigThreshold: UInt64 = 1_000_000_000
+    private let hugeThreshold: UInt64 = 10_000_000_000
+
+    private var bigFolders: [TopFolderEntry] {
+        module.folders.filter { $0.bytes >= bigThreshold }
+    }
+
+    private var displayedRows: [(offset: Int, element: TopFolderEntry)] {
+        Array(module.folders.enumerated()).filter { !onlyBig || $0.element.bytes >= bigThreshold }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -430,6 +443,22 @@ struct TopFoldersView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            if !module.folders.isEmpty {
+                HStack(spacing: 8) {
+                    Text("\(bigFolders.count) big folder(s) ≥ 1 GB in Top 10 · \(fmt(bigFolders.reduce(0) { $0 + $1.bytes }))")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Button(onlyBig ? "Show all" : "Only big ≥ 1 GB") { onlyBig.toggle() }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .fixedSize()
+                        .help("Filter the list to folders of 1 GB or more")
+                        .accessibilityLabel(onlyBig ? "Show all folders" : "Show only big folders of at least 1 GB")
+                }
+            }
+
             if module.folders.isEmpty && !module.scanning {
                 Text(module.scannedAt == nil
                      ? "No results yet. Press Scan Top 10 to rank the biggest folders at the top of the chosen folder."
@@ -441,8 +470,14 @@ struct TopFoldersView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(module.folders.enumerated()), id: \.element.id) { index, entry in
+                ForEach(displayedRows, id: \.element.id) { index, entry in
                     folderRow(entry, rank: index + 1)
+                }
+                if onlyBig && displayedRows.isEmpty && !module.folders.isEmpty {
+                    Text("No folders 1 GB or bigger in this scan — press “Show all” to see everything.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -469,9 +504,22 @@ struct TopFoldersView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.orange)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(entry.name)
-                        .font(.system(size: 12, weight: .medium))
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(entry.name)
+                            .font(.system(size: 12, weight: .medium))
+                            .lineLimit(1)
+                        if entry.bytes >= bigThreshold {
+                            let huge = entry.bytes >= hugeThreshold
+                            Text(huge ? "HUGE" : "BIG")
+                                .font(.system(size: 9, weight: .bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill((huge ? Color.red : Color.orange).opacity(0.18)))
+                                .foregroundStyle(huge ? Color.red : Color.orange)
+                                .fixedSize()
+                                .help(huge ? "10 GB or larger" : "1 GB or larger")
+                        }
+                    }
                     Text(entry.path)
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)

@@ -33,7 +33,7 @@ let moduleInfo: [String: String] = [
     "window.manager": "Needs Accessibility permission. Pick Left, Right or Full to tile the front window.",
     "system.privileged": "Flush DNS clears the Mac's domain-name cache — use it when a site changed address or won't resolve. Purge Memory frees inactive RAM. Both ask for your admin password (macOS dialog).",
     "disk.usage": "Free space per volume plus your biggest home folders — Reveal opens them in Finder.",
-    "disk.topfolders": "Top 10 biggest subfolders of Home (or any folder you choose), rescanned automatically every hour. Standard home folders (Desktop, Documents, Downloads…) are skipped. Reveal opens it in Finder, Scan Inside drills deeper, and Move to Trash sends it to Trash — recoverable until you empty Trash.",
+    "disk.topfolders": "Top 10 biggest subfolders of Home (or any folder you choose), rescanned automatically every hour. Standard home folders (Desktop, Documents, Downloads…) are skipped. Folders ≥ 1 GB get a BIG badge (≥ 10 GB: HUGE) and can be isolated with the Only-big filter. Reveal opens it in Finder, Scan Inside drills deeper, and Move to Trash sends it to Trash — recoverable until you empty Trash.",
     "battery.power": "Charge, source, health and cycle count. Hit Refresh to re-read.",
     "system.trash": "How much the Trash holds. Empty Trash deletes its contents for good.",
     "system.power": "Lock the screen, sleep the display, or restart / shut down your Mac.",
